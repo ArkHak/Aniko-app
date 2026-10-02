@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.aniko.player.isPlayerTestMode
 import com.aniko.player.trackScreenBounds
 
 /**
@@ -30,6 +31,12 @@ import com.aniko.player.trackScreenBounds
  *
  * Пока первых баунд ещё нет (`bounds == null`, до первого layout-прохода) — окно не создаётся
  * вовсе, лучше короткая пустота на старте экрана, чем окно с бессмысленными нулевыми координатами.
+ *
+ * **Тестовый режим ([isPlayerTestMode]).** `EmbedPlayerView` там не создаёт видео-окно, поэтому
+ * перекрывать нечего — [content] рисуется прямо в главном окне, как на Android/iOS. Без этого
+ * смоук-тесты `:composeApp:desktopTest` создавали настоящий `ComposeWindow` (`java.awt.Frame`), что на
+ * CI-раннере без дисплея (ubuntu, AWT автоматически headless) падает с `HeadlessException`, а
+ * локально на macOS открывает реальные окна поверх рабочего стола.
  */
 @Composable
 actual fun PlayerOverlayHost(
@@ -37,6 +44,10 @@ actual fun PlayerOverlayHost(
     onKeyEvent: (KeyEvent) -> Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (isPlayerTestMode()) {
+        Box(modifier = modifier, content = content)
+        return
+    }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(modifier = modifier.trackScreenBounds { bounds = it })
 

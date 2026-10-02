@@ -86,8 +86,11 @@ actual fun EmbedPlayerView(
  * `true` под системным свойством `aniko.playerTestMode=true` — см. KDoc [EmbedPlayerView].
  * Читается на каждую композицию намеренно: свойство задаётся Test-таском до старта JVM, но
  * чтение на месте не зависит от порядка загрузки классов и не требует remember.
+ *
+ * Публичная, потому что тем же флагом `composeApp` (`PlayerOverlayHost.desktop.kt`) отказывается
+ * от отдельного top-level окна оверлея: в тестовом режиме видео-окна нет, перекрывать нечего.
  */
-private fun isPlayerTestMode(): Boolean = System.getProperty("aniko.playerTestMode") == "true"
+fun isPlayerTestMode(): Boolean = System.getProperty("aniko.playerTestMode") == "true"
 
 /**
  * `true` под системным свойством `aniko.playerTestVlcUnavailable=true` (только вместе с
