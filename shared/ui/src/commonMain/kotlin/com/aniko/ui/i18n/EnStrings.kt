@@ -11,6 +11,7 @@ package com.aniko.ui.i18n
 val EnStrings: Strings =
     object : Strings {
         override val commonRetry = "Retry"
+        override val commonLoading = "Loading"
         override val commonErrorNoConnection = "No connection to the server"
         override val commonErrorUnauthorized = "Sign-in required"
         override val commonAccountBanned = "Account is banned"

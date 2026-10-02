@@ -42,13 +42,13 @@ import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.adaptive.LocalGlassBottomInset
 import com.aniko.ui.component.AnixErrorState
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.component.ChipRow
 import com.aniko.ui.component.ExpandedScreenTitle
 import com.aniko.ui.component.ProgressRow
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.Strings
 import com.aniko.ui.i18n.displayName
+import com.aniko.ui.skeleton.ListSkeleton
 import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
 import kotlinx.coroutines.launch
@@ -104,7 +104,13 @@ fun ScheduleScreen(
         color = Color.Transparent,
     ) {
         when {
-            state.isLoading && state.schedule == null -> AnixLoadingState(modifier = Modifier.fillMaxSize())
+            // P17.T3 — скелетон: 7 колонок дней на Expanded, строки списка иначе.
+            state.isLoading && state.schedule == null ->
+                if (windowSize == AnixWindowSize.Expanded) {
+                    ScheduleExpandedSkeleton(modifier = Modifier.fillMaxSize())
+                } else {
+                    ListSkeleton(modifier = Modifier.fillMaxSize())
+                }
 
             state.errorMessage != null && state.schedule == null ->
                 AnixErrorState(

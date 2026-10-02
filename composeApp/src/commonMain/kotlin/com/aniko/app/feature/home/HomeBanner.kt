@@ -40,8 +40,9 @@ import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.component.AnixContentState
 import com.aniko.ui.component.AnixErrorState
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.i18n.LocalStrings
+import com.aniko.ui.skeleton.SkeletonBox
+import com.aniko.ui.skeleton.SkeletonContainer
 import com.aniko.ui.theme.AnixThemeTokens
 
 /**
@@ -82,7 +83,9 @@ fun HomeBanner(
         val errorMessage = state.errorMessage
         when {
             state.isLoading && state.items.isEmpty() ->
-                AnixLoadingState(modifier = bannerPlaceholderModifier(bannerHeight, dimens.spaceM))
+                SkeletonContainer(modifier = bannerPlaceholderModifier(bannerHeight, dimens.spaceM)) {
+                    SkeletonBox(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(dimens.cornerL))
+                }
 
             errorMessage != null && state.items.isEmpty() ->
                 AnixErrorState(

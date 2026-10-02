@@ -28,6 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 interface Strings {
     // --- Общее ---
     val commonRetry: String
+    val commonLoading: String
     val commonErrorNoConnection: String
     val commonErrorUnauthorized: String
     val commonAccountBanned: String

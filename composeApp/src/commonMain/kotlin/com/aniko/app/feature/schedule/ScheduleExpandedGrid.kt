@@ -31,6 +31,9 @@ import com.aniko.model.Schedule
 import com.aniko.model.WeekDay
 import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.i18n.Strings
+import com.aniko.ui.skeleton.SkeletonBox
+import com.aniko.ui.skeleton.SkeletonContainer
+import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.theme.AnixThemeTokens
 
 /**
@@ -155,6 +158,9 @@ private fun ScheduleExpandedReleaseCard(
 /** gap между колонками дней desktop-мокапа (`repeat(7, 1fr); gap: 14px`). */
 private val EXPANDED_DAY_GAP = 14.dp
 
+/** Карточек-заглушек в колонке дня (скелетон, P17.T3). */
+private const val EXPANDED_SKELETON_CARDS_PER_DAY = 3
+
 /** gap внутри колонки дня (лейбл → карточки). */
 private val EXPANDED_DAY_INNER_GAP = 10.dp
 
@@ -166,3 +172,34 @@ private val EXPANDED_DAY_LABEL_FONT_SIZE = 11.sp
 
 /** Надпись пустого дня в Expanded-сетке — 11.5sp (мокап). */
 private val EXPANDED_EMPTY_FONT_SIZE = 11.5.sp
+
+/**
+ * P17.T3 — скелетон [ScheduleExpandedGrid]: те же 7 колонок с зазором [EXPANDED_DAY_GAP], в каждой —
+ * подпись дня и карточки высоты кадра [EXPANDED_CARD_ART_HEIGHT] с двумя строками названия.
+ */
+@Composable
+internal fun ScheduleExpandedSkeleton(modifier: Modifier = Modifier) {
+    val dimens = AnixThemeTokens.dimens
+    SkeletonContainer(modifier = modifier.padding(dimens.spaceM)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EXPANDED_DAY_GAP)) {
+            repeat(DAYS_IN_WEEK) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(EXPANDED_DAY_INNER_GAP),
+                ) {
+                    SkeletonLine(widthFraction = 0.5f)
+                    repeat(EXPANDED_SKELETON_CARDS_PER_DAY) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth().height(EXPANDED_CARD_ART_HEIGHT),
+                            shape = RoundedCornerShape(dimens.cornerM),
+                        )
+                        SkeletonLine(widthFraction = 0.9f)
+                        SkeletonLine(widthFraction = 0.6f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val DAYS_IN_WEEK = 7

@@ -40,7 +40,6 @@ import com.aniko.model.Release
 import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.component.AnixErrorState
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.component.ExpandedScreenTitle
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.displayName
@@ -220,9 +219,7 @@ private fun LibraryExpandedListState(
             )
 
         items.isEmpty() && (pagingState.isLoading || pagingState.isRefreshing) ->
-            AnixLoadingState(
-                modifier = Modifier.fillMaxWidth().padding(vertical = EMPTY_STATE_VERTICAL_PADDING),
-            )
+            LibraryExpandedSkeleton(viewMode = viewMode)
 
         pagingState.isEmpty ->
             LibraryExpandedEmpty(message = tab.emptyMessage(strings))
@@ -414,7 +411,7 @@ private fun LibraryExpandedCardInfo(
 }
 
 /** Число колонок вида «Список» на Expanded ([LibraryExpandedCards]) — точное значение desktop-мокапа. */
-private const val LIBRARY_EXPANDED_GRID_COLUMNS = 3
+internal const val LIBRARY_EXPANDED_GRID_COLUMNS = 3
 
 /** Радиус скругления кнопки вида в заголовке Expanded — desktop-мокап (radius 9). */
 private val LIBRARY_EXPANDED_BUTTON_CORNER = 9.dp

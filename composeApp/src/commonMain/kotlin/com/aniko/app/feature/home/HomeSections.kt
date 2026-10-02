@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,10 +35,14 @@ import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.component.AnixContentState
 import com.aniko.ui.component.AnixErrorState
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.component.ProgressRow
 import com.aniko.ui.component.TitleCard
 import com.aniko.ui.i18n.LocalStrings
+import com.aniko.ui.skeleton.ListSkeleton
+import com.aniko.ui.skeleton.PosterCardSkeleton
+import com.aniko.ui.skeleton.SkeletonBox
+import com.aniko.ui.skeleton.SkeletonContainer
+import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.theme.AnixThemeTokens
 
 /**
@@ -80,8 +85,16 @@ fun ContinueWatchingSection(
 
         val error = state.error
         when {
+            // P17.T3 — скелетон той же формы, что и данные: сетка кадров на Expanded, строки иначе.
             state.items.isEmpty() && (state.isLoading || state.isRefreshing) ->
-                AnixLoadingState(modifier = Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT))
+                if (windowSize == AnixWindowSize.Expanded) {
+                    ContinueWatchingGridSkeleton()
+                } else {
+                    ListSkeleton(
+                        count = CONTINUE_WATCHING_SKELETON_ROWS,
+                        contentPadding = PaddingValues(horizontal = dimens.spaceM),
+                    )
+                }
 
             state.items.isEmpty() && error != null ->
                 AnixErrorState(
@@ -106,6 +119,28 @@ fun ContinueWatchingSection(
                         )
                     }
                 }
+        }
+    }
+}
+
+/** Скелетон [ContinueWatchingGrid]: те же колонки, зазор и высота кадра + строка названия. */
+@Composable
+private fun ContinueWatchingGridSkeleton() {
+    val dimens = AnixThemeTokens.dimens
+    SkeletonContainer(modifier = Modifier.fillMaxWidth().padding(horizontal = dimens.spaceM)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CONTINUE_WATCHING_GAP)) {
+            repeat(CONTINUE_WATCHING_COLUMNS) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(CONTINUE_WATCHING_TEXT_GAP),
+                ) {
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth().height(CONTINUE_WATCHING_FRAME_HEIGHT),
+                        shape = RoundedCornerShape(CONTINUE_WATCHING_FRAME_RADIUS),
+                    )
+                    SkeletonLine(widthFraction = 0.8f)
+                }
+            }
         }
     }
 }
@@ -302,13 +337,11 @@ internal fun HomeRailGridSection(
         val errorMessage = state.errorMessage
         when {
             state.isLoading && state.items.isEmpty() ->
-                AnixLoadingState(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(RAIL_GRID_PLACEHOLDER_HEIGHT)
-                            .padding(horizontal = dimens.spaceM),
-                )
+                SkeletonContainer(modifier = Modifier.fillMaxWidth().padding(horizontal = dimens.spaceM)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(RAIL_GRID_GAP)) {
+                        repeat(RAIL_GRID_COLUMNS) { PosterCardSkeleton(modifier = Modifier.weight(1f)) }
+                    }
+                }
 
             errorMessage != null && state.items.isEmpty() ->
                 AnixErrorState(
@@ -385,6 +418,9 @@ private val RAIL_GRID_CAPTION_LINE_HEIGHT = 15.sp
 
 private val PLACEHOLDER_HEIGHT = 96.dp
 private const val CONTINUE_WATCHING_COLUMNS = 4
+
+/** Строк-заглушек «Продолжить смотреть» на Compact/Medium (скелетон, P17.T3). */
+private const val CONTINUE_WATCHING_SKELETON_ROWS = 3
 private val CONTINUE_WATCHING_GAP = 16.dp
 private val CONTINUE_WATCHING_FRAME_HEIGHT = 130.dp
 private val CONTINUE_WATCHING_FRAME_RADIUS = 14.dp

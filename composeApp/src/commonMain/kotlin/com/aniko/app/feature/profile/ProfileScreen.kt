@@ -67,11 +67,13 @@ import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.component.AnixAvatar
 import com.aniko.ui.component.AnixErrorState
 import com.aniko.ui.component.AnixIcon
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.component.ChipRow
 import com.aniko.ui.component.ExpandedScreenTitle
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.Strings
+import com.aniko.ui.skeleton.SkeletonBox
+import com.aniko.ui.skeleton.SkeletonContainer
+import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
 import org.koin.compose.koinInject
@@ -180,7 +182,7 @@ fun ProfileScreen(
         when {
             uiState.isGuest -> ProfileGuestBox(onSignIn = viewModel::signOut, modifier = contentModifier)
 
-            uiState.isLoading && profile == null -> AnixLoadingState(modifier = contentModifier)
+            uiState.isLoading && profile == null -> ProfileSkeleton(modifier = contentModifier)
 
             uiState.error != null && profile == null ->
                 AnixErrorState(
@@ -757,3 +759,49 @@ private val PROFILE_AVATAR_ACCENT_GAP = 3.dp
 private val AVATAR_SIZE_EXPANDED = 72.dp
 private val PROFILE_NAME_FONT_SIZE_EXPANDED = 20.sp
 private val PROFILE_HEADER_GAP_EXPANDED = 16.dp
+
+/**
+ * P17.T3 — скелетон профиля: аватар + имя/подпись, ряд плиток статистики и строки секций — те же
+ * блоки, что у загруженного экрана, в колонке шириной не больше `contentMaxWidth`.
+ */
+@Composable
+private fun ProfileSkeleton(modifier: Modifier = Modifier) {
+    val dimens = AnixThemeTokens.dimens
+    SkeletonContainer(modifier = modifier) {
+        Column(
+            modifier = Modifier.widthIn(max = dimens.contentMaxWidth).padding(dimens.spaceM),
+            verticalArrangement = Arrangement.spacedBy(dimens.spaceM),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(dimens.spaceM)) {
+                SkeletonBox(modifier = Modifier.size(AVATAR_SIZE), shape = CircleShape)
+                Column(
+                    modifier = Modifier.weight(1f).padding(top = dimens.spaceS),
+                    verticalArrangement = Arrangement.spacedBy(dimens.spaceS),
+                ) {
+                    SkeletonLine(widthFraction = 0.5f, height = PROFILE_SKELETON_NAME_HEIGHT)
+                    SkeletonLine(widthFraction = 0.3f)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(dimens.spaceS)) {
+                repeat(PROFILE_SKELETON_STAT_TILES) {
+                    SkeletonBox(
+                        modifier = Modifier.weight(1f).height(PROFILE_SKELETON_TILE_HEIGHT),
+                        shape = RoundedCornerShape(dimens.cornerM),
+                    )
+                }
+            }
+            repeat(PROFILE_SKELETON_SECTION_ROWS) {
+                SkeletonBox(
+                    modifier = Modifier.fillMaxWidth().height(PROFILE_SKELETON_ROW_HEIGHT),
+                    shape = RoundedCornerShape(dimens.cornerM),
+                )
+            }
+        }
+    }
+}
+
+private val PROFILE_SKELETON_NAME_HEIGHT = 20.dp
+private val PROFILE_SKELETON_TILE_HEIGHT = 72.dp
+private val PROFILE_SKELETON_ROW_HEIGHT = 56.dp
+private const val PROFILE_SKELETON_STAT_TILES = 3
+private const val PROFILE_SKELETON_SECTION_ROWS = 4

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.adaptive.LocalAnixWindowSize
+import com.aniko.ui.skeleton.PosterRailSkeleton
 import com.aniko.ui.theme.AnixDimens
 import com.aniko.ui.theme.AnixThemeTokens
 
@@ -74,8 +75,12 @@ fun <T : Any> HorizontalPosterRail(
         }
 
         when {
+            // P17.T3 — скелетон рельсы вместо спиннера: карточки той же ширины, что у данных.
             state.isLoading && state.items.isEmpty() ->
-                AnixLoadingState(modifier = Modifier.fillMaxWidth().height(placeholderHeight))
+                PosterRailSkeleton(
+                    posterWidth = if (windowSize.isTwoPane) dimens.posterWidthL else dimens.posterWidth,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
             state.errorMessage != null && state.items.isEmpty() ->
                 AnixErrorState(

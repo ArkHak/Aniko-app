@@ -58,6 +58,8 @@ import com.aniko.ui.component.TopEndRatingBadge
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.Strings
 import com.aniko.ui.i18n.displayName
+import com.aniko.ui.skeleton.ListSkeleton
+import com.aniko.ui.skeleton.PosterGridSkeleton
 import com.aniko.ui.theme.AnixDimens
 import com.aniko.ui.theme.AnixThemeTokens
 import kotlin.math.roundToInt
@@ -100,6 +102,12 @@ fun CatalogResultsGrid(
     // Один и тот же fallback для обоих режимов выдачи — специального catalogLoadError-ключа
     // фундамент Фазы 7 не заводил (в отличие от catalogEmptyResults), реюз searchError осознан.
     val contentState = pagingState.toContentState { strings.searchError }
+
+    // P17.T3 — первая загрузка: скелетон той же раскладки (сетка на Expanded, список иначе).
+    if (contentState.isLoading && contentState.items.isEmpty()) {
+        CatalogSkeleton(isExpanded = isExpanded, modifier = modifier.fillMaxSize())
+        return
+    }
 
     AnixContentSlot(
         state = contentState,
@@ -282,6 +290,32 @@ private fun ReleaseStatusBadge(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** Скелетон выдачи Каталога: те же колонки, отступы и зазоры, что у [CatalogGrid]/[CatalogList]. */
+@Composable
+private fun CatalogSkeleton(
+    isExpanded: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val dimens = AnixThemeTokens.dimens
+    val padding =
+        PaddingValues(
+            start = dimens.spaceM,
+            end = dimens.spaceM,
+            top = dimens.spaceM,
+            bottom = dimens.spaceM + LocalGlassBottomInset.current,
+        )
+    if (isExpanded) {
+        PosterGridSkeleton(
+            columns = GridCells.Adaptive(minSize = GRID_MIN_CELL_WIDTH),
+            contentPadding = padding,
+            gap = GRID_GAP,
+            modifier = modifier,
+        )
+    } else {
+        ListSkeleton(contentPadding = padding, modifier = modifier)
     }
 }
 

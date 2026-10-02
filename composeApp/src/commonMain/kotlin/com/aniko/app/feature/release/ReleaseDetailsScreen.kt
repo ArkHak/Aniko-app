@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,10 +57,12 @@ import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.component.AnixAvatar
 import com.aniko.ui.component.AnixErrorState
 import com.aniko.ui.component.AnixIcon
-import com.aniko.ui.component.AnixLoadingState
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.share.ShareResult
 import com.aniko.ui.share.rememberShareController
+import com.aniko.ui.skeleton.SkeletonBox
+import com.aniko.ui.skeleton.SkeletonContainer
+import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
 import kotlinx.coroutines.launch
@@ -143,7 +147,7 @@ fun ReleaseDetailsScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                state.isLoading && state.release == null -> AnixLoadingState(modifier = Modifier.fillMaxSize())
+                state.isLoading && state.release == null -> ReleaseDetailsSkeleton(modifier = Modifier.fillMaxSize())
 
                 state.errorMessage != null && state.release == null ->
                     AnixErrorState(
@@ -512,3 +516,46 @@ private val COMMENTS_TITLE_SIZE = 14.sp
 // одного блока макета — не общие токены AnixDimens.
 private val DRAWER_CONTENT_PADDING = 24.dp
 private val DRAWER_BOTTOM_PADDING = 30.dp
+
+/**
+ * P17.T3 — скелетон карточки тайтла: обложка-герой во всю ширину, заголовок, мета-строки, кнопки
+ * «Смотреть»/статус и абзац описания — те же блоки и порядок, что у загруженного экрана.
+ */
+@Composable
+private fun ReleaseDetailsSkeleton(modifier: Modifier = Modifier) {
+    val dimens = AnixThemeTokens.dimens
+    SkeletonContainer(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(dimens.space12)) {
+            SkeletonBox(
+                modifier = Modifier.fillMaxWidth().height(RELEASE_SKELETON_HERO_HEIGHT),
+                shape = RectangleShape,
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = dimens.spaceM),
+                verticalArrangement = Arrangement.spacedBy(dimens.space12),
+            ) {
+                SkeletonLine(widthFraction = 0.75f, height = RELEASE_SKELETON_TITLE_HEIGHT)
+                SkeletonLine(widthFraction = 0.5f)
+                SkeletonLine(widthFraction = 0.6f)
+                Row(horizontalArrangement = Arrangement.spacedBy(dimens.spaceS)) {
+                    SkeletonBox(
+                        modifier = Modifier.weight(1f).height(RELEASE_SKELETON_BUTTON_HEIGHT),
+                        shape = RoundedCornerShape(dimens.cornerM),
+                    )
+                    SkeletonBox(
+                        modifier = Modifier.width(RELEASE_SKELETON_STATUS_WIDTH).height(RELEASE_SKELETON_BUTTON_HEIGHT),
+                        shape = RoundedCornerShape(dimens.cornerM),
+                    )
+                }
+                repeat(RELEASE_SKELETON_DESCRIPTION_LINES) { SkeletonLine() }
+                SkeletonLine(widthFraction = 0.4f)
+            }
+        }
+    }
+}
+
+private val RELEASE_SKELETON_HERO_HEIGHT = 260.dp
+private val RELEASE_SKELETON_TITLE_HEIGHT = 24.dp
+private val RELEASE_SKELETON_BUTTON_HEIGHT = 44.dp
+private val RELEASE_SKELETON_STATUS_WIDTH = 120.dp
+private const val RELEASE_SKELETON_DESCRIPTION_LINES = 4

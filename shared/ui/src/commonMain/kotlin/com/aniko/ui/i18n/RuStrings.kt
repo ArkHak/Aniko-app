@@ -7,6 +7,7 @@ package com.aniko.ui.i18n
 val RuStrings: Strings =
     object : Strings {
         override val commonRetry = "Повторить"
+        override val commonLoading = "Загрузка"
         override val commonErrorNoConnection = "Нет соединения с сервером"
         override val commonErrorUnauthorized = "Требуется вход в аккаунт"
         override val commonAccountBanned = "Аккаунт заблокирован"
