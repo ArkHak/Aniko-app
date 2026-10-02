@@ -8,32 +8,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
-import com.aniko.app.feature.player.PlayerWindowCoverState
 import com.aniko.player.LocalDesktopWindow
 import com.aniko.ui.theme.LocalAnixColors
 import com.aniko.ui.theme.anixColorScheme
 import com.aniko.ui.theme.anixExtraColors
 import java.awt.Frame
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
 import java.awt.event.WindowEvent
 
 private val TitleBarHeight = 38.dp
@@ -41,29 +30,18 @@ private val TitleBarHeight = 38.dp
 /** Левый отступ первой кнопки от края окна — как у нативных macOS-окон. */
 private val TrafficLightsStartPadding = 12.dp
 
-/** Радиус скругления углов окна — как у современных macOS-приложений (~12pt). */
-private val WindowCornerRadius = 12.dp
-
-/** Прозрачное кольцо вокруг контента — место, куда рисуется тень окна ([WindowCornerShadow]). */
-private val WindowCornerMargin = 16.dp
-
-/** Мягкая тень вместо системной: у `transparent = true`-окна macOS не рисует свою тень. */
-private val WindowCornerShadow = 16.dp
-
 /**
  * Кастомный оконный хром для `undecorated = true` Window (P5.T6): своя draggable-полоса сверху
  * (системный заголовок `undecorated = true` убирает вместе с кнопками).
  *
- * **Скругленные углы окна (2026-10-02).** Окно открывается с `transparent = true` (см. `Main.kt`),
- * а здесь весь контент оборачивается в прозрачное кольцо-отступ ([WindowCornerMargin]) + тень
- * ([WindowCornerShadow]) + клип по `RoundedCornerShape([WindowCornerRadius])` — «современный» вид
- * закруглённого окна. Системной тени у прозрачного окна macOS нет, поэтому тень рисуется силами
- * Compose. Скругление снимается (окно снова прямоугольное, без кольца и тени), когда окно
- * максимизировано — как у нативных приложений — и пока fullscreen-видео занимает всю контентную
- * область ([com.aniko.app.feature.player.PlayerWindowCoverState]): нативные окна VLCJ-плеера
- * квадратные и доходят до нижних углов главного окна, скругление под ними выглядело бы дырами.
- * Известное ограничение: прозрачное кольцо по периметру кликов не отдаёт окну (AWT per-pixel
- * translucency) — в этой полосе окно не перетаскивается и не ресайзится.
+ * **Скруглённые углы окна (2026-10-02).** На macOS ([nativeMacFrame] = `true`) окно — нативное, с
+ * прозрачным заголовком и контентом на всю площадь (`apple.awt.fullWindowContent`, см.
+ * `NativeMacFrameEffect` в `Main.kt`): скруглённые углы, тень, ресайз за любой край, «светофор»,
+ * перетаскивание и двойной клик по верхней полосе даёт сама система. Здесь тогда рисуется только
+ * полоса-подложка под системным заголовком (с отступом под системные кнопки) и hairline-разделитель.
+ * Первый подход того же дня (undecorated + `transparent = true` + Compose-клип/тень) на живой машине
+ * давал квадратное окно — прозрачность undecorated-окна до композитора macOS не доходила, — и
+ * ломал ресайз в прозрачной полосе; удалён. На других ОС — прежний undecorated-хром, описанный ниже.
  *
  * Полоса совмещает четыре функции:
  * 1. **Traffic lights (close/minimize/zoom) в левом верхнем углу** — стандартное расположение
@@ -126,109 +104,98 @@ private val WindowCornerShadow = 16.dp
 @Composable
 fun WindowScope.AnikoDesktopChrome(
     darkTheme: Boolean,
+    nativeMacFrame: Boolean,
     content: @Composable () -> Unit,
 ) {
     val window = LocalDesktopWindow.current
     val frame = window as? Frame
-
-    // Скругленные углы (2026-10-02): окно `transparent = true` (Main.kt), здесь контент
-    // оборачивается в прозрачное кольцо-отступ + тень + клип по RoundedCornerShape. Углы
-    // снимаются (окно снова прямоугольное) в двух случаях:
-    // 1. окно максимизировано — как у нативных macOS-приложений;
-    // 2. fullscreen-видео занимает всю контентную область ([PlayerWindowCoverState]) — нативные
-    //    видео-/оверлей-окна плеера квадратные и иначе торчат из-под скруглённых нижних углов.
-    var maximized by remember {
-        mutableStateOf(frame != null && (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0)
-    }
-    DisposableEffect(frame) {
-        val listener =
-            object : ComponentAdapter() {
-                override fun componentResized(e: ComponentEvent?) {
-                    maximized = frame != null && (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0
-                }
-            }
-        frame?.addComponentListener(listener)
-        onDispose { frame?.removeComponentListener(listener) }
-    }
-    val squared = maximized || PlayerWindowCoverState.coversWindow
-    val shape = if (squared) RectangleShape else RoundedCornerShape(WindowCornerRadius)
-
-    Box(
+    Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(if (squared) 0.dp else WindowCornerMargin),
+                .background(anixColorScheme(darkTheme).background),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .shadow(if (squared) 0.dp else WindowCornerShadow, shape)
-                    // Тот же токен, что зальёт тайтлбар и контент ниже, но здесь MaterialTheme
-                    // ещё дефолтный (своя тема навешивается внутри Column) — берём цвет напрямую
-                    // из Anix-схемы, иначе по скруглённым углам пошёл бы шов.
-                    .background(anixColorScheme(darkTheme).background, shape),
-        ) {
-            ChromeTitleBar(window = window, frame = frame, darkTheme = darkTheme)
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                content()
-            }
+        ChromeTitleBar(window = window, frame = frame, darkTheme = darkTheme, nativeMacFrame = nativeMacFrame)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            content()
         }
     }
 }
 
 /**
- * Draggable-полоса тайтлбара с traffic lights и hairline-разделителем снизу — вынесена из
- * [AnikoDesktopChrome] (detekt `LongMethod`), поведение не изменилось: тема полосы навешивается
- * здесь, потому что хром рисуется СНАРУЖИ `App()`/`AppTheme` (см. KDoc [AnikoDesktopChrome]).
+ * Полоса тайтлбара с hairline-разделителем снизу — вынесена из [AnikoDesktopChrome] (detekt
+ * `LongMethod`): тема полосы навешивается здесь, потому что хром рисуется СНАРУЖИ `App()`/`AppTheme`
+ * (см. KDoc [AnikoDesktopChrome]). На нативной рамке macOS ([nativeMacFrame]) — только подложка под
+ * системным заголовком: перетаскивание, двойной клик и кнопки системные, свои не рисуются (иначе
+ * двойной клик переключал бы размер дважды, а кнопок было бы две пары).
  */
 @Composable
 private fun WindowScope.ChromeTitleBar(
     window: java.awt.Window?,
     frame: Frame?,
     darkTheme: Boolean,
+    nativeMacFrame: Boolean,
 ) {
     val extraColors = anixExtraColors(darkTheme)
     MaterialTheme(colorScheme = anixColorScheme(darkTheme)) {
         CompositionLocalProvider(LocalAnixColors provides extraColors) {
-            WindowDraggableArea(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(TitleBarHeight)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onDoubleTap = {
-                                    if (frame != null) {
-                                        frame.extendedState = frame.extendedState xor Frame.MAXIMIZED_BOTH
-                                    }
-                                },
-                            )
-                        },
-            ) {
+            if (nativeMacFrame) {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .height(TitleBarHeight)
                             .background(MaterialTheme.colorScheme.background),
-                ) {
-                    TrafficLightButtons(
-                        onClose = { window?.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) },
-                        onMinimize = { frame?.extendedState = Frame.ICONIFIED },
-                        onToggleMaximize = {
+                )
+            } else {
+                CustomTitleBar(window = window, frame = frame)
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+/** Undecorated-полоса (не macOS): свои кнопки, перетаскивание и двойной клик — см. KDoc хрома. */
+@Composable
+private fun WindowScope.CustomTitleBar(
+    window: java.awt.Window?,
+    frame: Frame?,
+) {
+    WindowDraggableArea(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(TitleBarHeight)
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
                             if (frame != null) {
                                 frame.extendedState = frame.extendedState xor Frame.MAXIMIZED_BOTH
                             }
                         },
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = TrafficLightsStartPadding),
                     )
-                }
-            }
-            HorizontalDivider()
+                },
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(TitleBarHeight)
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
+            TrafficLightButtons(
+                onClose = { window?.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) },
+                onMinimize = { frame?.extendedState = Frame.ICONIFIED },
+                onToggleMaximize = {
+                    if (frame != null) {
+                        frame.extendedState = frame.extendedState xor Frame.MAXIMIZED_BOTH
+                    }
+                },
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = TrafficLightsStartPadding),
+            )
         }
     }
 }

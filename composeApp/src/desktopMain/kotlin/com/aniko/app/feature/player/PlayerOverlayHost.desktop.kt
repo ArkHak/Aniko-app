@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.aniko.player.ClipToOwnerWindowCorners
 import com.aniko.player.isPlayerTestMode
 import com.aniko.player.trackScreenBounds
 
@@ -114,6 +115,8 @@ actual fun PlayerOverlayHost(
         onPreviewKeyEvent = onKeyEvent,
     ) {
         LaunchedEffect(currentBounds) { window.toFront() }
+        // Как и видео-окно — по скруглённому силуэту главного окна (см. `ClipToOwnerWindowCorners`).
+        ClipToOwnerWindowCorners(window)
         Box(modifier = Modifier.fillMaxSize(), content = content)
     }
 }

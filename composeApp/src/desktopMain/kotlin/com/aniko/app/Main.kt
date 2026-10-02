@@ -1,10 +1,12 @@
 package com.aniko.app
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -28,6 +30,29 @@ import org.koin.compose.koinInject
  * задаче), интегратор может откатиться одной строкой: `USE_CUSTOM_CHROME = false`.
  */
 private const val USE_CUSTOM_CHROME = true
+
+/** Хост — macOS: окно получает нативную рамку с прозрачным заголовком (см. [NativeMacFrameEffect]). */
+private val IS_MAC_OS: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
+
+/**
+ * Нативная рамка macOS без видимого заголовка: `fullWindowContent` растягивает контент под
+ * заголовок, `transparentTitleBar` + `windowTitleVisible = false` убирают его полосу и текст.
+ * Остаются системные «светофор» (зелёная — «развернуть», см. ниже), скруглённые углы, тень окна,
+ * ресайз за любой край и перетаскивание за верхнюю полосу (~28pt) — всё нативное. Клиентские свойства JBR/OpenJDK
+ * (`apple.awt.*`) выставляются на первой композиции — до показа окна.
+ */
+@Composable
+private fun NativeMacFrameEffect(window: ComposeWindow) {
+    remember(window) {
+        window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+        window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+        window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+        // Зелёная кнопка — «развернуть» (как было с кастомным хромом), а не системный fullscreen:
+        // видео-/оверлей-окна плеера — отдельные top-level окна, на отдельный fullscreen-Space они
+        // без доработки (`fullScreenAuxiliary`) не попадают. Поддержка — отдельный пункт плана.
+        window.rootPane.putClientProperty("apple.awt.fullscreenable", false)
+    }
+}
 
 /**
  * Deep links на Desktop (P10.T7): у Compose Desktop/JVM нет системной концепции "открыть уже
@@ -82,11 +107,15 @@ private fun runAnikoApp(args: Array<String>) {
             onCloseRequest = ::exitApplication,
             title = "Aniko",
             state = windowState,
-            undecorated = USE_CUSTOM_CHROME,
-            // Скругленные углы (2026-10-02): прозрачный фон окна + клип/тень в AnikoDesktopChrome.
-            // Осмысленно только вместе с кастомным хромом (undecorated), поэтому под тем же флагом.
-            transparent = USE_CUSTOM_CHROME,
+            // macOS (2026-10-02, второй подход): НАТИВНОЕ окно с прозрачным заголовком и контентом
+            // на всю площадь (см. [NativeMacFrameEffect]) — скругление углов, тень, ресайз за край и
+            // «светофор» даёт сама система, как у любого современного macOS-приложения. Первый
+            // подход (undecorated + transparent + Compose-клип) на живой машине давал квадратное
+            // окно: прозрачность undecorated-окна не доходила до композитора. Другие ОС — прежний
+            // undecorated-хром со своими кнопками.
+            undecorated = USE_CUSTOM_CHROME && !IS_MAC_OS,
         ) {
+            if (USE_CUSTOM_CHROME && IS_MAC_OS) NativeMacFrameEffect(window)
             // App() вызывается сиблингом ниже, а не предком AnixMenuBar — LocalTitleNavigator
             // недоступен здесь напрямую через CompositionLocal, поэтому App() сам передаёт сюда
             // актуальную TitleNavigator.back() через onBackHandlerReady (см. KDoc App() в App.kt).
@@ -122,7 +151,7 @@ private fun runAnikoApp(args: Array<String>) {
             // модуле `compose-ui`, недоступен отсюда) — заводим свой публичный аналог.
             CompositionLocalProvider(LocalDesktopWindow provides window) {
                 if (USE_CUSTOM_CHROME) {
-                    AnikoDesktopChrome(darkTheme = darkTheme) {
+                    AnikoDesktopChrome(darkTheme = darkTheme, nativeMacFrame = IS_MAC_OS) {
                         App(onBackHandlerReady = { backHandler = it })
                     }
                 } else {

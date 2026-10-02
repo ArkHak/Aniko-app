@@ -272,6 +272,8 @@ private fun DesktopVlcjPlayer(
             focusable = false,
             alwaysOnTop = true,
         ) {
+            // Нижние углы видео-окна — по скруглению главного окна (fullscreen-режим плеера).
+            ClipToOwnerWindowCorners(window)
             SwingPanel(modifier = Modifier.fillMaxSize(), factory = { mediaPlayerComponent })
         }
     }
