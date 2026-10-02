@@ -338,7 +338,9 @@ therefore anchored in Russian law. Summary:
 
 The code is licensed under the **[GNU GPL v3.0](LICENSE)**. The Desktop version uses
 [vlcj](https://github.com/caprica/vlcj) (GPL-3.0) and the [VLC](https://www.videolan.org/vlc/)
-libraries (LGPL-2.1+), so the project as a whole is released under GPL-3.0. Other dependencies are
+libraries (LGPL-2.1+), so the project as a whole is released under GPL-3.0. Builds after v0.3.0
+bundle the unmodified libVLC libraries inside the macOS app (notice:
+`Contents/app/resources/vlc/NOTICE.txt`, matching sources: [get.videolan.org](https://get.videolan.org/vlc/)). Other dependencies are
 under Apache-2.0 and other compatible licenses. Copyright © 2026 ArkHak and Aniko contributors.
 
 ## 🙏 Acknowledgements

@@ -4,6 +4,7 @@
 
 import com.aniko.buildlogic.GenerateApiFixturesTask
 import com.aniko.buildlogic.GenerateBuildInfoTask
+import com.aniko.buildlogic.PrepareBundledVlcTask
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.io.FileInputStream
 import java.util.Properties
@@ -36,6 +37,22 @@ val generateBuildInfo =
 // KMP/Gradle не даёт чисто шарить commonTest/desktopTest-исходники между модулями без
 // testFixtures-инфраструктуры. Смоук-harness composeApp (F2/F3, пакет com.aniko.app.smoke)
 // читает эти фикстуры напрямую из com.aniko.app.smoke.fixtures.ApiFixtures.
+// P17.T2 — libVLC внутри macOS-сборки: плеер работает без установленного VLC.app. Версия и
+// SHA-256 закреплены (значение с get.videolan.org), см. KDoc PrepareBundledVlcTask. Обновление VLC —
+// поменять обе константы.
+val bundledVlcVersion = "3.0.23"
+val prepareBundledVlc =
+    tasks.register<PrepareBundledVlcTask>("prepareBundledVlc") {
+        dmgUrl.set("https://get.videolan.org/vlc/$bundledVlcVersion/macosx/vlc-$bundledVlcVersion-arm64.dmg")
+        dmgSha256.set("fc6fac08d87f538517d44aca0c5e7a244b67c8c4cb589bf478363a7315fd5e0d")
+        cacheDir.set(
+            rootProject.layout.projectDirectory
+                .dir(".gradle/bundled-vlc")
+                .asFile.path,
+        )
+        outputDir.set(layout.buildDirectory.dir("bundledVlcResources"))
+    }
+
 val generateSmokeApiFixtures =
     tasks.register<GenerateApiFixturesTask>("generateSmokeApiFixtures") {
         samplesDir.set(rootProject.layout.projectDirectory.dir("docs/api/samples"))
@@ -228,6 +245,9 @@ compose.desktop {
             // рисковать повторением той же ошибки при следующей рефлективно грузимой
             // зависимости не стоит того.
             includeAllModules = true
+            // P17.T2 — встроенный libVLC (`macos-arm64/vlc/{lib,plugins}`), см. prepareBundledVlc.
+            // Путь в рантайме — системное свойство `compose.application.resources.dir`.
+            appResourcesRootDir.set(prepareBundledVlc.flatMap { it.outputDir })
             macOS {
                 // Основная иконка приложения (2026-09-10) — та же иллюстрация, что и на
                 // Android/iOS, конвертирована в .icns (`iconutil`, см. отчёт задачи в

@@ -338,7 +338,9 @@ Aniko уже стоит и подписана другим ключом — сн
 
 Код распространяется по лицензии **[GNU GPL v3.0](LICENSE)**. Desktop-версия использует
 [vlcj](https://github.com/caprica/vlcj) (GPL-3.0) и библиотеки [VLC](https://www.videolan.org/vlc/)
-(LGPL-2.1+), поэтому проект целиком открыт под GPL-3.0. Остальные зависимости — под Apache-2.0
+(LGPL-2.1+), поэтому проект целиком открыт под GPL-3.0. Начиная со сборок после v0.3.0 библиотеки
+libVLC встроены в macOS-приложение без изменений (уведомление — `Contents/app/resources/vlc/NOTICE.txt`,
+исходники той же версии — на [get.videolan.org](https://get.videolan.org/vlc/)). Остальные зависимости — под Apache-2.0
 и другими совместимыми лицензиями. Copyright © 2026 ArkHak и контрибьюторы Aniko.
 
 ## 🙏 Благодарности
