@@ -45,7 +45,7 @@
 |---|---|---|---|---|
 | 🤖 **Android** | `aniko-v0.3.0-android.apk` | 4,9 МБ | Android 8.0+ (API 26) | [инструкция](#-android) |
 | 🍎 **iPhone / iPad** | `aniko-v0.3.0-ios-unsigned.ipa` | 17 МБ | iOS 15+ | [инструкция](#-iphone-без-платного-apple-developer) |
-| 💻 **macOS** | `aniko-v0.3.0-macos.dmg` | 180 МБ | Mac на Apple Silicon (M1 и новее) + [VLC](https://www.videolan.org/vlc/) | [инструкция](#-macos) |
+| 💻 **macOS** | `aniko-v0.3.0-macos.dmg` | 178 МБ | Mac на Apple Silicon (M1 и новее) + [VLC](https://www.videolan.org/vlc/) | [инструкция](#-macos) |
 
 > Приложение бесплатное и без рекламы. Для входа нужен аккаунт Anixart (его можно создать прямо в приложении).
 
