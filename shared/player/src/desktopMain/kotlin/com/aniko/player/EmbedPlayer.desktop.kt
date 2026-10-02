@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import uk.co.caprica.vlcj.player.component.CallbackMediaPlayerComponent
 
 /**
@@ -150,6 +152,32 @@ private fun CallbackMediaPlayerComponent.playResolved(resolved: DesktopStreamRes
 }
 
 /**
+ * Создаёт [CallbackMediaPlayerComponent] асинхронно и НЕ на EDT (фикс фриза 0.3.0, 2026-10-02):
+ * конструктор поднимает `MediaPlayerFactory` → `NativeDiscovery` — обход файловой системы в
+ * поисках libVLC, который на этой же проблеме уже крутил CI на 100% CPU (см. KDoc
+ * [EmbedPlayerView]); на реальных машинах это блокировало UI на каждый вход в плеер. Пока идёт
+ * создание, возвращается `null` — [DesktopVlcjPlayer] рисует чёрный placeholder, как при обычной
+ * буферизации. Сбой создания (VLC не установлен) превращается в [EmbedVideoState.engineProblem] —
+ * экран покажет объяснение с действием «Скачать VLC» (см. `PlayerScreen`).
+ */
+@Composable
+private fun rememberMediaPlayerComponent(controller: EmbedVideoController?): CallbackMediaPlayerComponent? {
+    var creation by remember { mutableStateOf<Result<CallbackMediaPlayerComponent>?>(null) }
+    // InjectDispatcher: внедрять диспетчер некуда (composable, не Koin) — см. attach() в
+    // EmbedVideoController, там тот же паттерн с @Suppress.
+    @Suppress("InjectDispatcher")
+    LaunchedEffect(Unit) {
+        creation = withContext(Dispatchers.IO) { createMediaPlayerComponent() }
+    }
+    val result = creation ?: return null
+    val component = result.getOrNull()
+    if (component == null) {
+        LaunchedEffect(result) { controller?.reportEngineProblem(PlaybackEngineProblem.VlcUnavailable) }
+    }
+    return component
+}
+
+/**
  * Владеет [CallbackMediaPlayerComponent] на время жизни композиции этого узла — переживает смену
  * [url]/[referer] (переключение аудиодорожки не должно пересоздавать плеер/видео-окно), тот же
  * принцип, что раньше был у `DesktopEmbedSession` с `CefBrowser`.
@@ -168,14 +196,7 @@ private fun DesktopVlcjPlayer(
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(modifier = modifier.trackScreenBounds { bounds = it })
 
-    val creation = remember { createMediaPlayerComponent() }
-    val mediaPlayerComponent = creation.getOrNull()
-    if (mediaPlayerComponent == null) {
-        // VLC недоступен — экран плеера получит [EmbedVideoState.engineProblem] и покажет объяснение
-        // с действием «Скачать VLC» (см. `PlayerScreen`); ни видео-окна, ни резолва потока не нужно.
-        LaunchedEffect(creation) { controller?.reportEngineProblem(PlaybackEngineProblem.VlcUnavailable) }
-        return
-    }
+    val mediaPlayerComponent = rememberMediaPlayerComponent(controller) ?: return
     DisposableEffect(mediaPlayerComponent) {
         controller?.attach(mediaPlayerComponent.mediaPlayer())
         onDispose {

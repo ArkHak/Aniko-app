@@ -155,6 +155,12 @@ fun PlayerScreen(
     // границу `AnixWindowSize`, из-за чего `AdaptiveScaffold` целиком пересобирает поддерево с
     // этим экраном и любой `remember` в нём стирается, хотя `Activity` не пересоздаётся.
     val isFullscreen = state.isFullscreen
+    // Desktop-хром по этому флагу временно убирает скругление углов окна — квадратное нативное
+    // видео-окно в fullscreen доходит до нижних углов главного окна (см. PlayerWindowCoverState).
+    DisposableEffect(isFullscreen) {
+        PlayerWindowCoverState.coversWindow = isFullscreen
+        onDispose { PlayerWindowCoverState.coversWindow = false }
+    }
     // Общий на compact/fullscreen пикер озвучки (P13) — см. KDoc [AudioPickerOverlay] про то,
     // почему состояние здесь, а не внутри [PlayerOverlay].
     var showAudioPicker by remember { mutableStateOf(false) }

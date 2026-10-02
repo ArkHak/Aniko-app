@@ -1,7 +1,6 @@
 package com.aniko.app.feature.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +14,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -141,8 +140,8 @@ internal fun LibraryPosterGrid(
         pagingState = pagingState,
         layout =
             LibraryGridLayout(
-                // Ячейка = постер + рамка контейнера (spaceXs с каждой стороны).
-                columns = GridCells.Adaptive(minSize = minPosterWidth + dimens.spaceXs * 2),
+                // Ячейка = постер на всю ширину + текстовая часть под ним.
+                columns = GridCells.Adaptive(minSize = minPosterWidth),
                 gap = if (expanded) LIBRARY_EXPANDED_GAP else dimens.spaceS,
                 contentPadding = libraryContentPadding(horizontal = if (expanded) dimens.spaceM else dimens.spaceS),
             ),
@@ -186,6 +185,7 @@ private fun LibraryRowCell(
 ) {
     val dimens = AnixThemeTokens.dimens
     val colors = AnixThemeTokens.colors
+    val rowShape = RoundedCornerShape(dimens.cornerM)
 
     Box {
         ProgressRow(
@@ -200,22 +200,23 @@ private fun LibraryRowCell(
                     ListStatusChip(status, style = ListStatusChipStyle.Full)
                 }
             },
-            // Track A (сверка Compact-раскладки, 2026-09-04): макет оборачивает строку "Мои списки" в
-            // контейнер w045/w07/radius12 — снаружи через modifier, сам ProgressRow (общий и на Home
-            // Continue Watching) не тронут.
+            // Современный тональный контейнер без рамки (2026-10): мягкая тень + заливка overlay045,
+            // единый вид со плитками [LibraryPosterCell]. Сам ProgressRow (общий и на Home
+            // Continue Watching) не тронут — оформление снаружи через modifier.
             modifier =
                 Modifier
-                    .clip(RoundedCornerShape(dimens.cornerM))
-                    .background(colors.overlay045)
-                    .border(LIBRARY_CARD_BORDER_WIDTH, colors.overlay07, RoundedCornerShape(dimens.cornerM)),
+                    .shadow(LIBRARY_CARD_SHADOW_ELEVATION, rowShape)
+                    .background(colors.overlay045, rowShape),
         )
         LibraryReleaseContextMenu(release = release, actions = actions)
     }
 }
 
 /**
- * Ячейка вида «Сетка постеров» (Compact/Medium/Expanded): плитка [TitleCard] в том же
- * overlay-контейнере (`overlay045`/`overlay07`/`cornerM`, `spaceXs` внутри), что и строки.
+ * Ячейка вида «Сетка постеров» (Compact/Medium/Expanded): плитка [TitleCard] в тональном
+ * контейнере (`overlay045`/`cornerM` + мягкая тень) без рамки и без зазора вокруг постера —
+ * постер идёт в край карточки (его собственный клип `cornerM` совпадает с формой контейнера),
+ * отступы есть только у текстовой части ([TitleCard]'овский `titlePadding`).
  *
  * Постер занимает всю ширину ячейки: [TitleCard] умеет только фиксированную ширину, поэтому ей
  * отдаётся заведомо большая (`contentMaxWidth`) вместе с `fillMaxWidth()` — внешний размер
@@ -235,10 +236,8 @@ private fun LibraryPosterCell(
         Box(
             modifier =
                 Modifier
-                    .clip(cardShape)
-                    .background(colors.overlay045, cardShape)
-                    .border(LIBRARY_CARD_BORDER_WIDTH, colors.overlay07, cardShape)
-                    .padding(dimens.spaceXs),
+                    .shadow(LIBRARY_CARD_SHADOW_ELEVATION, cardShape)
+                    .background(colors.overlay045, cardShape),
         ) {
             TitleCard(
                 release = release,
@@ -246,6 +245,7 @@ private fun LibraryPosterCell(
                 modifier = Modifier.fillMaxWidth(),
                 onLongClick = { actions.onMenuReleaseIdChange(release.id) },
                 posterWidth = dimens.contentMaxWidth,
+                titlePadding = PaddingValues(horizontal = dimens.spaceS, vertical = dimens.spaceXs),
             )
         }
         LibraryReleaseContextMenu(release = release, actions = actions)
@@ -293,8 +293,8 @@ private val LIBRARY_ROW_MIN_WIDTH = 300.dp
 /** Вертикальный отступ индикатора подгрузки следующей страницы под последней строкой сетки. */
 private val LIBRARY_LOADING_FOOTER_PADDING = 8.dp
 
-/** Толщина рамки overlay-контейнера ячейки (строки и плитки). */
-private val LIBRARY_CARD_BORDER_WIDTH = 1.dp
+/** Мягкая тень тонального контейнера ячейки (строки и плитки) — вместо старой 1.dp-рамки. */
+private val LIBRARY_CARD_SHADOW_ELEVATION = 4.dp
 
 /** Зазор между ячейками на Expanded — точное значение desktop-мокапа (gap 14). */
 internal val LIBRARY_EXPANDED_GAP = 14.dp

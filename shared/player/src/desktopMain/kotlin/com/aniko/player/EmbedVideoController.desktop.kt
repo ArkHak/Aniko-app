@@ -4,13 +4,16 @@ package com.aniko.player
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uk.co.caprica.vlcj.media.MediaRef
 import uk.co.caprica.vlcj.player.base.MediaPlayer
@@ -40,7 +43,10 @@ import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
  * реализация делала именно это — `setTime`/`setPause` прямо в `playing()`. Теперь всё, что трогает
  * автомат смены качества и (через него) плеер, идёт через `MediaPlayer.submit` — один
  * сериализованный поток (см. [post]); события-«переключатели» (`mediaChanged`/`playing`/`error`)
- * лишь пересылаются туда.
+ * лишь пересылаются туда. С 2026-10-02 туда же уходят и вызовы с UI-потока (`play`/`pause`/
+ * `seekTo`/`seekBy`/`setPlaybackRate`, см. [submitToPlayer]) — блокирующим native-вызовам не место
+ * на EDT. Частые события (`buffering`/`timeChanged`) дедупятся и прореживаются — каждый лишний
+ * эмит [stateFlow] это рекомпозиция всех коллекторов экрана плеера (фриз 0.3.0).
  *
  * Смена качества — целиком в [QualitySwitchCoordinator] (чистый автомат, покрыт тестами); здесь
  * только пересылка событий и отражение его состояния в [EmbedVideoState].
@@ -71,6 +77,18 @@ actual class EmbedVideoController actual constructor() {
     /** Таймауты загрузки потока: отдельный scope, чтобы [detach] гарантированно гасил все ожидания. */
     private var timeoutScope: CoroutineScope? = null
 
+    /** Последнее неотправленное значение `isBuffering` — trailing-добивка троттлинга [eventListener].buffering. */
+    @Volatile
+    private var pendingBuffering: Boolean? = null
+
+    /** Задача троттлинга эмитов `buffering` в [timeoutScope]; одна активная на контроллер. */
+    @Volatile
+    private var bufferingEmitJob: Job? = null
+
+    /** Метка последнего эмита `timeChanged` — прореживание до [TIME_CHANGED_EMIT_MIN_INTERVAL_MS]. */
+    @Volatile
+    private var lastTimeChangedEmitMs: Long = 0L
+
     /** «Качество по умолчанию» из настроек ([setPreferredQuality]); `null` — «Авто». */
     @Volatile
     private var preferredQualityHeight: Int? = null
@@ -97,10 +115,31 @@ actual class EmbedVideoController actual constructor() {
             // Первый реальный сигнал, что медиа-пайплайн реально ожил (не просто "URL резолвнулся"
             // — резолв может отдать URL, который libVLC не сможет открыть) — тем же смыслом, что и
             // isVideoFound у JS-моста ("есть на что реально смотреть"), но источник другой.
+            //
+            // Дедуп + троттлинг (фикс фриза 0.3.0, 2026-10-02): libVLC шлёт `buffering` НЕПРЕРЫВНО
+            // на сетевых/HLS-потоках, и после #134 каждый переворот `isBuffering` эмитил новое
+            // состояние — весь `PlayerScreen` (~900 строк) и оверлей рекомпоновали с частотой
+            // нативных событий, а дребезг кэша вокруг 100% ещё и дёргал `playbackRunning` (перезапуск
+            // эффектов/индикатора старта). Теперь: равные состояния отбрасываются сразу, перевороты —
+            // не чаще одного за [BUFFERING_EMIT_INTERVAL_MS], но ПОСЛЕДНЕЕ значение всегда доезжает
+            // (trailing), иначе после дребезга можно было застрять в `isBuffering = true`.
             override fun buffering(
                 mp: MediaPlayer,
                 newCache: Float,
-            ) = stateFlow.update { it.copy(isVideoFound = true, isBuffering = newCache < VLC_BUFFER_FULL) }
+            ) {
+                val buffering = newCache < VLC_BUFFER_FULL
+                val current = stateFlow.value
+                if (current.isVideoFound && current.isBuffering == buffering) return
+                val scope = timeoutScope
+                if (scope == null) {
+                    stateFlow.update { it.copy(isVideoFound = true, isBuffering = buffering) }
+                } else {
+                    pendingBuffering = buffering
+                    if (bufferingEmitJob?.isActive != true) {
+                        bufferingEmitJob = scope.launch { drainBufferingEmits() }
+                    }
+                }
+            }
 
             override fun playing(mp: MediaPlayer) {
                 post(mp) { it.onPlaying() }
@@ -126,7 +165,16 @@ actual class EmbedVideoController actual constructor() {
             override fun timeChanged(
                 mp: MediaPlayer,
                 newTime: Long,
-            ) = updateUnlessSwitching { it.copy(currentTimeMs = newTime.coerceAtLeast(0L)) }
+            ) {
+                // libVLC эмитит timeChanged с частотой кадров видео — каждый эмит рекомпонует всех
+                // коллекторов `videoState` (PlayerScreen/оверлей/прогресс-бар). Прореживаем до ~4 Гц:
+                // прогресс-бар большей частоты не различит, а точная позиция там, где она важна
+                // (перемотка/смена качества), читается из самого плеера, не из этого поля.
+                val now = System.currentTimeMillis()
+                if (now - lastTimeChangedEmitMs < TIME_CHANGED_EMIT_MIN_INTERVAL_MS) return
+                lastTimeChangedEmitMs = now
+                updateUnlessSwitching { it.copy(currentTimeMs = newTime.coerceAtLeast(0L)) }
+            }
 
             // 0/отрицательное — переходное состояние между сериями/до готовности медиа, не настоящая
             // нулевая длительность (тот же смысл, что и "duration = NaN" у JS-моста, см. её KDoc).
@@ -142,6 +190,7 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun setExpectedSource(embedUrl: String) {
         streamReferer = null
+        resetBufferingThrottle()
         mediaPlayer?.let { player -> post(player) { it.reset() } }
         stateFlow.value = EmbedVideoState()
     }
@@ -243,17 +292,48 @@ actual class EmbedVideoController actual constructor() {
             runCatching { player.events().removeMediaPlayerEventListener(eventListener) }
         }
         streamReferer = null
+        resetBufferingThrottle()
         stateFlow.value = EmbedVideoState()
+    }
+
+    /**
+     * Цикл троттлинга эмитов `buffering` (см. KDoc `eventListener.buffering`): ждёт интервал,
+     * публикует последнее накопленное значение и повторяет, пока за интервал приходили новые —
+     * последнее значение всегда доезжает (trailing), дребезг кэша на HLS не порождает поток
+     * рекомпозиций. Работает в [timeoutScope], гасится [detach]/[setExpectedSource] через
+     * [resetBufferingThrottle].
+     *
+     * `@Suppress("RedundantSuspendModifier")` — ложное срабатывание detekt без type resolution:
+     * `delay`/`currentCoroutineContext` требуют `suspend`.
+     */
+    @Suppress("RedundantSuspendModifier")
+    private suspend fun drainBufferingEmits() {
+        var pending = pendingBuffering
+        while (currentCoroutineContext().isActive && pending != null) {
+            delay(BUFFERING_EMIT_INTERVAL_MS)
+            pendingBuffering = null
+            stateFlow.update { it.copy(isVideoFound = true, isBuffering = pending) }
+            pending = pendingBuffering
+        }
+    }
+
+    /** Сброс троттлинга `buffering` — отложенный trailing-эмит не должен долететь уже после
+     *  сброса состояния ([detach]/[setExpectedSource]) и выставить `isVideoFound`/`isBuffering`
+     *  от старого потока новому источнику. */
+    private fun resetBufferingThrottle() {
+        pendingBuffering = null
+        bufferingEmitJob?.cancel()
+        bufferingEmitJob = null
     }
 
     actual fun release() = detach()
 
     actual fun play() {
-        mediaPlayer?.controls()?.play()
+        submitToPlayer { it.controls().play() }
     }
 
     actual fun pause() {
-        mediaPlayer?.controls()?.setPause(true)
+        submitToPlayer { it.controls().setPause(true) }
     }
 
     actual fun togglePlayPause() {
@@ -261,17 +341,20 @@ actual class EmbedVideoController actual constructor() {
     }
 
     actual fun seekTo(positionMs: Long) {
-        val player = mediaPlayer ?: return
         val target = positionMs.coerceAtLeast(0L)
-        player.controls().setTime(target)
+        submitToPlayer { it.controls().setTime(target) }
         reflectSeek(target)
     }
 
     actual fun seekBy(deltaMs: Long) {
-        val player = mediaPlayer ?: return
-        val target = (player.status().time() + deltaMs).coerceAtLeast(0L)
-        player.controls().setTime(target)
-        reflectSeek(target)
+        // Нативная позиция читается уже внутри задачи на потоке плеера (`status().time()` — тоже
+        // блокирующий native-вызов, ему на EDT не место). Для мгновенного отражения в UI хватает
+        // собственной (прореженной) позиции — следующий `timeChanged` её уточнит.
+        submitToPlayer { player ->
+            val target = (player.status().time() + deltaMs).coerceAtLeast(0L)
+            player.controls().setTime(target)
+        }
+        reflectSeek((stateFlow.value.currentTimeMs + deltaMs).coerceAtLeast(0L))
     }
 
     /**
@@ -287,10 +370,16 @@ actual class EmbedVideoController actual constructor() {
     }
 
     actual fun setPlaybackRate(rate: Float) {
-        val applied = mediaPlayer?.controls()?.setRate(rate) ?: false
-        // Нет отдельного nativeRateChanged-события (см. комментарий у [eventListener]) — состояние
-        // обновляется по результату самого вызова, а не по последующему колбэку.
-        if (applied) stateFlow.update { it.copy(playbackRate = rate) }
+        val player = mediaPlayer ?: return
+        runCatching {
+            player.submit {
+                // Нет отдельного nativeRateChanged-события (см. комментарий у [eventListener]) —
+                // состояние обновляется по результату самого вызова, а не по последующему колбэку.
+                if (mediaPlayer === player && player.controls().setRate(rate)) {
+                    stateFlow.update { it.copy(playbackRate = rate) }
+                }
+            }
+        }
     }
 
     /**
@@ -311,6 +400,23 @@ actual class EmbedVideoController actual constructor() {
     actual fun setQuality(quality: String) {
         val player = mediaPlayer ?: return
         post(player) { it.request(quality) }
+    }
+
+    /**
+     * Ставит команду управления ([command]) на сериализованный поток плеера (`MediaPlayer.submit`),
+     * как [post] для автомата. Прямые вызовы `controls()` с UI-потока — блокирующие native-вызовы
+     * (на сетевом/HLS-потоке `play`/`setTime` могут ждать ответа libVLC), а клавиатурный автоповтор
+     * перемотки (`PlayerKeyboardShortcuts`) и retry-цикл автостарта из `PlayerScreen` дёргают их
+     * непрерывно — EDT вставал колом после запуска видео (фриз 0.3.0, 2026-10-02). Задача тихо
+     * отбрасывается, если плеер к моменту исполнения уже отцеплен/заменён.
+     */
+    private inline fun submitToPlayer(crossinline command: (MediaPlayer) -> Unit) {
+        val player = mediaPlayer ?: return
+        runCatching {
+            player.submit {
+                if (mediaPlayer === player) runCatching { command(player) }
+            }
+        }
     }
 
     /**
@@ -367,3 +473,9 @@ actual class EmbedVideoController actual constructor() {
 
 /** libVLC сообщает заполненность кэша в процентах; меньше 100 — поток ещё ждёт данных. */
 private const val VLC_BUFFER_FULL = 100f
+
+/** Минимальный интервал между эмитами `isBuffering` — см. KDoc `eventListener.buffering`. */
+private const val BUFFERING_EMIT_INTERVAL_MS = 300L
+
+/** Минимальный интервал между эмитами `currentTimeMs` из `timeChanged` (~4 Гц). */
+private const val TIME_CHANGED_EMIT_MIN_INTERVAL_MS = 250L

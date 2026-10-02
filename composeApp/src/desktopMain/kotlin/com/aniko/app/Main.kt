@@ -83,6 +83,9 @@ private fun runAnikoApp(args: Array<String>) {
             title = "Aniko",
             state = windowState,
             undecorated = USE_CUSTOM_CHROME,
+            // Скругленные углы (2026-10-02): прозрачный фон окна + клип/тень в AnikoDesktopChrome.
+            // Осмысленно только вместе с кастомным хромом (undecorated), поэтому под тем же флагом.
+            transparent = USE_CUSTOM_CHROME,
         ) {
             // App() вызывается сиблингом ниже, а не предком AnixMenuBar — LocalTitleNavigator
             // недоступен здесь напрямую через CompositionLocal, поэтому App() сам передаёт сюда

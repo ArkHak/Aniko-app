@@ -143,6 +143,9 @@ private fun ScheduleExpandedReleaseCard(
                     fontWeight = FontWeight.SemiBold,
                 ),
             color = MaterialTheme.colorScheme.onSurface,
+            // minLines = maxLines: резервируем вторую строку, иначе карточки с коротким
+            // названием ниже соседей и ряды в 7 колонках дней не выравниваются.
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
