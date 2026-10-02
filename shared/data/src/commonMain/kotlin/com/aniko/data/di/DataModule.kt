@@ -39,6 +39,9 @@ import com.aniko.data.repository.ProfileRepository
 import com.aniko.data.repository.ReleaseRepository
 import com.aniko.data.repository.ScheduleRepository
 import com.aniko.data.session.SessionStore
+import com.aniko.data.skiptimes.PublicSkipTimesApi
+import com.aniko.data.skiptimes.SkipTimesApi
+import com.aniko.data.skiptimes.SkipTimesRepository
 import com.aniko.data.sync.PeriodicSyncTask
 import com.aniko.data.sync.SyncCoordinator
 import com.aniko.data.sync.SyncQueueWorker
@@ -49,11 +52,13 @@ import com.aniko.data.voicepreference.TitleVoicePreferenceStore
 import com.aniko.network.ApiConfig
 import com.aniko.network.GEO_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.IMAGE_HTTP_CLIENT_QUALIFIER
+import com.aniko.network.SKIP_TIMES_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.SessionInvalidator
 import com.aniko.network.TokenProvider
 import com.aniko.network.createAnixHttpClient
 import com.aniko.network.createAnixImageHttpClient
 import com.aniko.network.createGeoHttpClient
+import com.aniko.network.createSkipTimesHttpClient
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -114,6 +119,12 @@ val dataModule =
         single<HttpClient>(named(GEO_HTTP_CLIENT_QUALIFIER)) { createGeoHttpClient() }
         single<GeoRegionApi> { PublicGeoRegionApi(client = get(named(GEO_HTTP_CLIENT_QUALIFIER))) }
         single { GeoRegionStore(settings = get(), api = get(), clock = get()) }
+
+        // P17.T1 — таймкоды опенинга/эндинга (Shikimori → MAL id → AniSkip): тоже отдельный
+        // «голый» клиент без токена Anixart, сопоставление тайтлов кэшируется в Settings.
+        single<HttpClient>(named(SKIP_TIMES_HTTP_CLIENT_QUALIFIER)) { createSkipTimesHttpClient() }
+        single<SkipTimesApi> { PublicSkipTimesApi(client = get(named(SKIP_TIMES_HTTP_CLIENT_QUALIFIER))) }
+        single { SkipTimesRepository(api = get(), settings = get(), clock = get()) }
 
         single<HttpClient> {
             createAnixHttpClient(

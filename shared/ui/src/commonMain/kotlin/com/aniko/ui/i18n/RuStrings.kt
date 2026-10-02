@@ -188,6 +188,11 @@ val RuStrings: Strings =
 
         override val playerResumeFromStart = "С начала"
         override val playerResumedFrom: (String) -> String = { time -> "Продолжено с $time" }
+        override val playerSkipOpening = "Пропустить опенинг"
+        override val playerSkipEnding = "Пропустить эндинг"
+        override val settingsAutoSkipOpening = "Пропускать опенинг автоматически"
+        override val settingsAutoSkipOpeningHint =
+            "Работает для тайтлов с известными таймкодами. Кнопка «Пропустить опенинг» доступна всегда."
         override val settingsTitle = "Настройки"
         override val settingsSignOut = "Выйти"
         override val settingsLanguage = "Язык"

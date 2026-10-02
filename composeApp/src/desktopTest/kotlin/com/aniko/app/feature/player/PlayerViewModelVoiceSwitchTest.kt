@@ -6,9 +6,14 @@ import com.aniko.app.smoke.fixtures.ApiFixtures
 import com.aniko.data.di.dataModule
 import com.aniko.data.playerposition.PositionKey
 import com.aniko.data.repository.EpisodeRepository
+import com.aniko.data.skiptimes.ShikimoriAnimeDto
+import com.aniko.data.skiptimes.SkipTimesApi
+import com.aniko.data.skiptimes.SkipTimesRepository
 import com.aniko.database.di.databaseModule
+import com.aniko.model.SkipSegment
 import com.aniko.model.VideoHost
 import com.aniko.player.PlaybackSource
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -94,6 +99,9 @@ class PlayerViewModelVoiceSwitchTest {
                 libraryRepository = koin.get(),
                 positionStore = koin.get(),
                 titleVoicePreferenceStore = koin.get(),
+                releaseRepository = koin.get(),
+                // Без сети: таймкоды пропуска к сценарию смены озвучки не относятся.
+                skipTimesRepository = SkipTimesRepository(api = NoSkipTimesApi, settings = MapSettings()),
             )
         try {
             body(viewModel, fixture)
@@ -254,4 +262,14 @@ class PlayerViewModelVoiceSwitchTest {
                 """{"id":99,"name":"Kodik","episodes_count":0},""" +
                 """{"id":24,"name":"Kodik","episodes_count":104}]}"""
     }
+}
+
+/** [SkipTimesApi] без сети: ни один тайтл не найден. */
+private object NoSkipTimesApi : SkipTimesApi {
+    override suspend fun searchAnime(query: String): List<ShikimoriAnimeDto> = emptyList()
+
+    override suspend fun skipTimes(
+        malId: Int,
+        episode: Int,
+    ): List<SkipSegment> = emptyList()
 }

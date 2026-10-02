@@ -6,10 +6,14 @@ import com.aniko.data.playerposition.LocalPlayerPositionStore
 import com.aniko.data.playerposition.PositionKey
 import com.aniko.data.repository.EpisodeRepository
 import com.aniko.data.repository.LibraryRepository
+import com.aniko.data.repository.ReleaseRepository
+import com.aniko.data.skiptimes.SkipTimesRepository
 import com.aniko.data.voicepreference.TitleVoicePreferenceStore
 import com.aniko.model.AnixError
 import com.aniko.model.Episode
 import com.aniko.model.EpisodeSource
+import com.aniko.model.Release
+import com.aniko.model.SkipSegment
 import com.aniko.model.VideoHost
 import com.aniko.model.VoiceType
 import com.aniko.player.PlaybackSource
@@ -81,6 +85,10 @@ import kotlinx.coroutines.launch
  * вместе с [source]; `null` — пока источник не загружен. Именно по нему [PlayerScreen] сохраняет позицию
  * при разборе плеера: маршрутные `sourceId`/`position` после смены озвучки записали бы позицию новой
  * озвучки под ключ исходной.
+ * @param skipSegments P17.T1 — опенинг/эндинг текущей серии (таймкоды AniSkip, см.
+ * [com.aniko.data.skiptimes.SkipTimesRepository]); пусто — таймкодов нет или ещё не загружены, кнопки
+ * «Пропустить» нет. Правдоподобие против реальной длительности видео проверяет экран
+ * ([activeSkipSegment]).
  */
 data class PlayerUiState(
     val isLoading: Boolean = true,
@@ -100,6 +108,7 @@ data class PlayerUiState(
     val pendingSeekToMs: Long? = null,
     val positionKey: PositionKey? = null,
     val alternativeSource: EpisodeSource? = null,
+    val skipSegments: List<SkipSegment> = emptyList(),
 ) {
     /** Следующая серия существует — гейт кнопки «Следующая серия» и карточки автоперехода. */
     val hasNextEpisode: Boolean get() = nextEpisodePosition != null
@@ -157,7 +166,11 @@ class PlayerViewModel(
     private val libraryRepository: LibraryRepository,
     private val positionStore: LocalPlayerPositionStore,
     private val titleVoicePreferenceStore: TitleVoicePreferenceStore,
+    private val releaseRepository: ReleaseRepository,
+    private val skipTimesRepository: SkipTimesRepository,
 ) : ViewModel() {
+    /** P17.T1 — метаданные релиза для сопоставления с AniSkip; грузятся один раз на релиз. */
+    private var skipTimesRelease: Release? = null
     private val _uiState =
         MutableStateFlow(
             PlayerUiState(isFullscreen = PlayerFullscreenCarry.consume() ?: playerOpensFullscreen()),
@@ -272,6 +285,7 @@ class PlayerViewModel(
             }
         }
         checkNeighbourFallback(key)
+        loadSkipSegments(key)
         // P16.T7 — авто-продолжение: сохранённая позиция читается параллельно с кадром видео и не
         // задерживает его показ. Только при позиции дальше самого начала (см. [RESUME_MIN_POSITION_MS])
         // — иначе плашка всплывала бы на каждой почти нетронутой серии.
@@ -282,6 +296,38 @@ class PlayerViewModel(
             }
         }
         resolveCurrentVoiceType(key)
+    }
+
+    /**
+     * P17.T1 — таймкоды опенинга/эндинга серии. Параллельно с загрузкой видео и не задерживает её;
+     * любой сбой (нет сети, релиз не найден) — просто без кнопки «Пропустить» (fail-open, как и
+     * сам [SkipTimesRepository]). Номер серии для AniSkip — `position` Anixart.
+     */
+    private fun loadSkipSegments(key: LoadKey) {
+        viewModelScope.launch {
+            val release =
+                skipTimesRelease?.takeIf { it.id == key.releaseId }
+                    ?: try {
+                        releaseRepository.release(key.releaseId).also { skipTimesRelease = it }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (
+                        @Suppress("SwallowedException", "TooGenericExceptionCaught") e: Exception,
+                    ) {
+                        return@launch
+                    }
+            val segments =
+                skipTimesRepository.segments(
+                    releaseId = key.releaseId,
+                    originalTitle = release.originalTitle,
+                    year = release.year,
+                    episodesTotal = release.episodesTotal,
+                    episode = key.position,
+                )
+            if (loadedKey == key && segments.isNotEmpty()) {
+                _uiState.update { it.copy(skipSegments = segments) }
+            }
+        }
     }
 
     /**

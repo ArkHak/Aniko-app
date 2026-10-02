@@ -186,6 +186,11 @@ val EnStrings: Strings =
 
         override val playerResumeFromStart = "From start"
         override val playerResumedFrom: (String) -> String = { time -> "Resumed from $time" }
+        override val playerSkipOpening = "Skip intro"
+        override val playerSkipEnding = "Skip credits"
+        override val settingsAutoSkipOpening = "Skip intros automatically"
+        override val settingsAutoSkipOpeningHint =
+            "Works for titles with known intro timestamps. The Skip intro button is always available."
         override val settingsTitle = "Settings"
         override val settingsSignOut = "Sign out"
         override val settingsLanguage = "Language"

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -16,6 +17,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -25,10 +27,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.buildinfo.BuildInfo
 import com.aniko.app.di.AppIconHelper
@@ -175,6 +182,7 @@ fun SettingsScreen(
                                 onSelect = playerPreferences::setPreferredQualityHeight,
                             )
                         }
+                        AutoSkipOpeningItem(playerPreferences)
                         // P16.T21: секция скрыта, когда платформа не поддерживает несколько иконок
                         // лаунчера (Desktop/iOS — `NoOpAppIconHelper.supportedIcons` пуст).
                         if (appIconHelper.supportedIcons.isNotEmpty()) {
@@ -318,6 +326,45 @@ private fun SettingsSectionHeader(text: String) {
                 .fillMaxWidth()
                 .padding(start = dimens.spaceM, end = dimens.spaceM, top = dimens.spaceL, bottom = dimens.spaceXs)
                 .semantics { heading() },
+    )
+}
+
+/**
+ * P17.T1 — «Пропускать опенинг автоматически» ([PlayerPreferencesStore.autoSkipOpening]). Вся строка —
+ * один переключаемый узел (`toggleable`), а не только `Switch` справа: и попадание пальцем шире, и
+ * скринридер озвучивает строку целиком — заголовок + состояние (тот же приём `clearAndSetSemantics`,
+ * что у остальных пунктов, см. Фазу 11, T9).
+ */
+@Composable
+private fun AutoSkipOpeningItem(playerPreferences: PlayerPreferencesStore) {
+    val strings = LocalStrings.current
+    val enabled by playerPreferences.autoSkipOpening.collectAsStateWithLifecycle()
+    ListItem(
+        headlineContent = { Text(text = strings.settingsAutoSkipOpening) },
+        supportingContent = {
+            Text(
+                text = strings.settingsAutoSkipOpeningHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+        modifier =
+            Modifier
+                .toggleable(
+                    value = enabled,
+                    role = Role.Switch,
+                    onValueChange = playerPreferences::setAutoSkipOpening,
+                ).clearAndSetSemantics {
+                    contentDescription = strings.settingsAutoSkipOpening
+                    role = Role.Switch
+                    toggleableState = ToggleableState(enabled)
+                    onClick {
+                        playerPreferences.setAutoSkipOpening(!enabled)
+                        true
+                    }
+                },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 

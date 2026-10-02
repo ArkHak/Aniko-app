@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.navigation.LocalTitleNavigator
 import com.aniko.data.playerpreferences.PlayerPreferencesStore
+import com.aniko.model.SkipSegment
+import com.aniko.model.SkipSegmentKind
 import com.aniko.model.VideoHost
 import com.aniko.player.EmbedPlayerView
 import com.aniko.player.HideSystemBarsEffect
@@ -345,7 +347,12 @@ fun PlayerScreen(
                         // отмечалась, а следующая не включалась. Флаги — `remember(source.url)`:
                         // переключение режима не воскрешает отменённую карточку и не даёт двум
                         // режимам навигировать параллельно; новая серия — новый URL — сброс.
-                        val nearEnd = videoState.isNearEnd()
+                        // P17.T1 — таймкоды опенинга/эндинга (AniSkip). С начала эндинга серия
+                        // считается досмотренной и показывается «Следующая серия», как на титрах у
+                        // Netflix; без таймкодов — прежний порог в 20 с до конца файла.
+                        val endingStarted =
+                            isEndingStarted(state.skipSegments, videoState.currentTimeMs, videoState.durationMs)
+                        val nearEnd = videoState.isNearEnd() || endingStarted
                         LaunchedEffect(nearEnd) {
                             if (nearEnd) viewModel.markWatchedIfNeeded()
                         }
@@ -374,6 +381,25 @@ fun PlayerScreen(
                             } else {
                                 null
                             }
+                        // Кнопка «Пропустить»: на эндинге при активной «Следующей серии» не нужна —
+                        // карточка сама предлагает перейти дальше.
+                        val activeSkip =
+                            activeSkipSegment(state.skipSegments, videoState.currentTimeMs, videoState.durationMs)
+                                ?.takeUnless { it.kind == SkipSegmentKind.ENDING && upNext != null }
+                        val skipActive: () -> Unit = { activeSkip?.let { controller.seekTo(it.endMs) } }
+                        // Автопропуск опенинга (настройка) — один раз на сегмент: если пользователь
+                        // сам перемотал обратно в опенинг, второй раз не выбрасываем.
+                        val autoSkipOpening by koinInject<PlayerPreferencesStore>()
+                            .autoSkipOpening
+                            .collectAsStateWithLifecycle()
+                        var autoSkipped by remember(source.url) { mutableStateOf<SkipSegment?>(null) }
+                        LaunchedEffect(activeSkip, autoSkipOpening) {
+                            val segment = activeSkip ?: return@LaunchedEffect
+                            if (autoSkipOpening && segment.kind == SkipSegmentKind.OPENING && autoSkipped != segment) {
+                                autoSkipped = segment
+                                controller.seekTo(segment.endMs)
+                            }
+                        }
 
                         // P16.T7 — сохранение позиции воспроизведения в `LocalPlayerPositionStore`
                         // (через `PlayerViewModel`, который знает ключ текущей серии). Троттлинг
@@ -516,7 +542,11 @@ fun PlayerScreen(
                                     .fillMaxSize()
                                     // P8.T7 — space/←→/↑↓, только Desktop (см. KDoc
                                     // `playerKeyboardShortcuts`); на Android/iOS — no-op.
-                                    .playerKeyboardShortcuts(controller, enabled = controller.isSupported),
+                                    .playerKeyboardShortcuts(
+                                        controller,
+                                        enabled = controller.isSupported,
+                                        onSkip = skipActive.takeIf { activeSkip != null },
+                                    ),
                         ) {
                             val targetVideoHeight =
                                 if (isFullscreen) screenHeight else screenWidth / COMPACT_VIDEO_ASPECT_RATIO
@@ -583,7 +613,12 @@ fun PlayerScreen(
                             PlayerOverlayHost(
                                 modifier = Modifier.fillMaxSize(),
                                 onKeyEvent = { event ->
-                                    handlePlayerKeyEvent(event, controller, videoState.playbackRate)
+                                    handlePlayerKeyEvent(
+                                        event,
+                                        controller,
+                                        videoState.playbackRate,
+                                        onSkip = skipActive.takeIf { activeSkip != null },
+                                    )
                                 },
                             ) {
                                 // Слой поверх видео всегда тёмный (шторки/диалоги), как у медиаприложений.
@@ -759,6 +794,34 @@ fun PlayerScreen(
                                         modifier = Modifier.fillMaxWidth().height(videoHeight).offset(y = topOffset),
                                     )
 
+                                    // P17.T1 — «Пропустить опенинг/эндинг»: справа внизу кадра, над панелью
+                                    // управления fullscreen (те же отступы, что у плашки продолжения).
+                                    if (activeSkip != null && !pipActive && !sourceFailed) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(videoHeight)
+                                                    .offset(y = topOffset)
+                                                    .padding(
+                                                        end = SKIP_BUTTON_END_INSET,
+                                                        bottom =
+                                                            if (isFullscreen) {
+                                                                RESUME_NOTICE_FULL_INSET
+                                                            } else {
+                                                                RESUME_NOTICE_COMPACT_INSET
+                                                            },
+                                                    ),
+                                            contentAlignment = Alignment.BottomEnd,
+                                        ) {
+                                            SkipSegmentButton(
+                                                segment = activeSkip,
+                                                strings = strings,
+                                                onSkip = skipActive,
+                                            )
+                                        }
+                                    }
+
                                     // P16.T7 — плашка авто-продолжения «Продолжено с M:SS · С начала»: внизу
                                     // кадра, сама исчезает через RESUME_NOTICE_MS. Не отдельное окно
                                     // (как прежний AlertDialog) — не возвращает системные панели в fullscreen.
@@ -926,6 +989,9 @@ private const val RESUME_NOTICE_MS = 6_000L
 
 /** В fullscreen плашка выше нижней панели (прогресс + пилюли), чтобы не перекрывать их. */
 private val RESUME_NOTICE_FULL_INSET = 120.dp
+
+/** P17.T1 — отступ кнопки «Пропустить» от правого края кадра. */
+private val SKIP_BUTTON_END_INSET = 16.dp
 private val RESUME_NOTICE_COMPACT_INSET = 12.dp
 private val RESUME_NOTICE_CORNER = 20.dp
 private const val RESUME_NOTICE_BG = 0xFF0F1016

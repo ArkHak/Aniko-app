@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * значение не секретное, поэтому обычный [Settings] (plaintext), синглтон в `dataModule`, чтение —
  * реактивным [StateFlow].
  *
- * Сейчас здесь одна настройка — [preferredQualityHeight] («Предпочтительное качество видео по
+ * Настройки: [preferredQualityHeight] («Предпочтительное качество видео по
  * умолчанию»). Она применяется при СТАРТЕ воспроизведения (см.
  * [com.aniko.player.EmbedVideoController.setPreferredQuality]); ручной выбор качества в плеере
  * действует на текущую серию и сюда НЕ пишется.
@@ -46,8 +46,24 @@ class PlayerPreferencesStore(
         _preferredQualityHeight.value = validated
     }
 
+    private val _autoSkipOpening = MutableStateFlow(settings.getBoolean(KEY_AUTO_SKIP_OPENING, false))
+
+    /**
+     * P17.T1 — «Пропускать опенинг автоматически»: при входе в интервал опенинга (таймкоды AniSkip)
+     * плеер сам перематывает на его конец, без нажатия кнопки. По умолчанию выключено — пропуск
+     * остаётся решением пользователя, кнопка «Пропустить опенинг» показывается в любом случае.
+     */
+    val autoSkipOpening: StateFlow<Boolean> = _autoSkipOpening.asStateFlow()
+
+    /** Включить/выключить [autoSkipOpening]. */
+    fun setAutoSkipOpening(enabled: Boolean) {
+        settings.putBoolean(KEY_AUTO_SKIP_OPENING, enabled)
+        _autoSkipOpening.value = enabled
+    }
+
     private companion object {
         const val KEY_PREFERRED_QUALITY_HEIGHT = "player.preferred_quality_height"
+        const val KEY_AUTO_SKIP_OPENING = "player.auto_skip_opening"
 
         fun validate(heightPx: Int?): Int? = heightPx?.takeIf { it in PREFERRED_QUALITY_HEIGHTS }
     }

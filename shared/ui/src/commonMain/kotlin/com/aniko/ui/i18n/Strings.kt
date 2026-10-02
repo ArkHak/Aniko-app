@@ -320,6 +320,13 @@ interface Strings {
     val playerResumeFromStart: String
     val playerResumedFrom: (time: String) -> String
 
+    // P17.T1 — пропуск опенинга/эндинга (таймкоды AniSkip): кнопка поверх кадра и настройка
+    // автопропуска опенинга в разделе «Воспроизведение».
+    val playerSkipOpening: String
+    val playerSkipEnding: String
+    val settingsAutoSkipOpening: String
+    val settingsAutoSkipOpeningHint: String
+
     // --- Настройки ---
     // P13.T2 (сверка с мокапом Claude Design): `settingsTitle` — новый ключ, заголовок `TopAppBar`
     // экрана настроек (раньше отдельного заголовка не было — экран был таб-рутом без `TopAppBar`,

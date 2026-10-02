@@ -43,6 +43,7 @@ import com.aniko.player.EmbedVideoController
 fun Modifier.playerKeyboardShortcuts(
     controller: EmbedVideoController,
     enabled: Boolean,
+    onSkip: (() -> Unit)? = null,
 ): Modifier {
     val isPlatformSupported = rememberIsKeyboardShortcutsPlatform()
     if (!enabled || !isPlatformSupported) return this
@@ -55,7 +56,7 @@ fun Modifier.playerKeyboardShortcuts(
     return this
         .focusRequester(focusRequester)
         .focusable()
-        .onPreviewKeyEvent { event -> handlePlayerKeyEvent(event, controller, videoState.playbackRate) }
+        .onPreviewKeyEvent { event -> handlePlayerKeyEvent(event, controller, videoState.playbackRate, onSkip) }
 }
 
 /** `true` — Compose получила это событие как «клавиша нажата» и обработала его. */
@@ -63,9 +64,16 @@ internal fun handlePlayerKeyEvent(
     event: KeyEvent,
     controller: EmbedVideoController,
     currentRate: Float,
+    onSkip: (() -> Unit)? = null,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     return when (event.key) {
+        // P17.T1 — «S» пропускает текущий опенинг/эндинг (как у Netflix); вне сегмента клавиша
+        // не перехватывается.
+        Key.S -> {
+            onSkip?.invoke()
+            onSkip != null
+        }
         Key.Spacebar -> {
             controller.togglePlayPause()
             true
