@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.sharedPosterSource
 
 /**
  * Постер релиза со скруглением и фиксированным соотношением сторон.
@@ -22,7 +23,10 @@ import com.aniko.ui.theme.AnixThemeTokens
  * `HorizontalPosterRail`, Фаза 6) — в этом случае `.width(...)` не применяется вовсе.
  * @param aspectRatio Соотношение сторон постера, по умолчанию — токен
  * [com.aniko.ui.theme.AnixDimens.posterAspectRatio].
+ * @param transitionReleaseId id тайтла для перелёта постера в экран тайтла (P17.T4,
+ * [sharedPosterSource]); `null` — постер в переходе не участвует.
  */
+@Suppress("LongParameterList") // transitionReleaseId (P17.T4) — опциональный, с дефолтом; остальные — прежние.
 @Composable
 fun AnixPoster(
     url: String?,
@@ -30,6 +34,7 @@ fun AnixPoster(
     modifier: Modifier = Modifier,
     width: Dp? = AnixThemeTokens.dimens.posterWidth,
     aspectRatio: Float = AnixThemeTokens.dimens.posterAspectRatio,
+    transitionReleaseId: Int? = null,
 ) {
     val dimens = AnixThemeTokens.dimens
     val shape = RoundedCornerShape(dimens.cornerM)
@@ -43,7 +48,10 @@ fun AnixPoster(
             modifier
                 .let { base -> if (width != null) base.width(width) else base }
                 .aspectRatio(aspectRatio)
-                .clip(shape)
+                // До clip: в оверлее перехода рисуется уже скруглённый постер.
+                .let { base ->
+                    if (transitionReleaseId != null) base.sharedPosterSource(transitionReleaseId, url) else base
+                }.clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant, shape)
                 // На устройстве (Фаза 11, T9) подтверждено дампом accessibility-дерева: Coil
                 // `AsyncImage` рисует картинку внутренним дочерним узлом, чей `contentDescription`

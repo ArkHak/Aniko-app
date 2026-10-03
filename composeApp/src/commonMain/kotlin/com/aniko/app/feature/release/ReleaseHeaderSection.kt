@@ -69,6 +69,7 @@ import com.aniko.ui.i18n.Strings
 import com.aniko.ui.i18n.displayName
 import com.aniko.ui.theme.AnixDimens
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.sharedPosterTarget
 
 /**
  * Шапка Title Detail (P7.T7, Трек C): постер, названия, метаданные, жанры, кнопка "Смотреть",
@@ -606,7 +607,13 @@ private fun CompactHeroHeader(
             model = release.posterUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(HERO_COVER_HEIGHT).align(Alignment.TopCenter),
+            // P17.T4 — сюда «прилетает» постер карточки, по которой открыли тайтл.
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(HERO_COVER_HEIGHT)
+                    .align(Alignment.TopCenter)
+                    .sharedPosterTarget(release.id),
         )
         Box(
             modifier =

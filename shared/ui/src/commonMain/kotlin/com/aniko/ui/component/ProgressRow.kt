@@ -56,6 +56,7 @@ fun ProgressRow(
     subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    transitionReleaseId: Int? = null,
 ) {
     val dimens = AnixThemeTokens.dimens
     val strings = LocalStrings.current
@@ -88,6 +89,7 @@ fun ProgressRow(
             url = posterUrl,
             contentDescription = title,
             modifier = Modifier.width(dimens.posterWidthS),
+            transitionReleaseId = transitionReleaseId,
         )
 
         Column(
@@ -140,4 +142,5 @@ fun ProgressRow(
     totalEpisodes = release.episodesTotal,
     onClick = onClick,
     modifier = modifier,
+    transitionReleaseId = release.id,
 )

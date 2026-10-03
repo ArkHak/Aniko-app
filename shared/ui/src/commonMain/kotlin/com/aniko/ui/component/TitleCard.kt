@@ -120,6 +120,7 @@ private fun GridTitleCard(
                 contentDescription = release.title,
                 width = resolvedPosterWidth,
                 modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                transitionReleaseId = release.id,
             )
 
             TitleCardStatusOverlay(
@@ -200,6 +201,7 @@ private fun ListTitleCard(
                 url = release.posterUrl,
                 contentDescription = release.title,
                 width = posterWidth ?: dimens.posterWidthS,
+                transitionReleaseId = release.id,
             )
 
             TitleCardStatusOverlay(

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ import com.aniko.ui.skeleton.SkeletonBox
 import com.aniko.ui.skeleton.SkeletonContainer
 import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.LocalPosterSection
 
 /**
  * «Продолжить смотреть» (P7.T1): на Compact/Medium — вертикальный список [ProgressRow]
@@ -111,12 +113,16 @@ fun ContinueWatchingSection(
 
             else ->
                 Column(verticalArrangement = Arrangement.spacedBy(dimens.spaceXs)) {
-                    state.items.take(maxVisibleItems).forEach { release ->
-                        ProgressRow(
-                            release = release,
-                            watchedEpisodes = release.lastViewEpisode,
-                            onClick = { onReleaseClick(release.id) },
-                        )
+                    // P17.T4 — отдельная секция ключа перелёта: тайтл из «Продолжить смотреть»
+                    // может одновременно стоять и в рельсах ниже.
+                    CompositionLocalProvider(LocalPosterSection provides "continue") {
+                        state.items.take(maxVisibleItems).forEach { release ->
+                            ProgressRow(
+                                release = release,
+                                watchedEpisodes = release.lastViewEpisode,
+                                onClick = { onReleaseClick(release.id) },
+                            )
+                        }
                     }
                 }
         }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,6 +25,7 @@ import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.skeleton.PosterRailSkeleton
 import com.aniko.ui.theme.AnixDimens
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.LocalPosterSection
 
 /**
  * Горизонтальная лента постеров: заголовок секции (+опциональное действие справа, например
@@ -95,15 +97,18 @@ fun <T : Any> HorizontalPosterRail(
                     modifier = Modifier.fillMaxWidth().height(placeholderHeight),
                 )
 
+            // P17.T4 — секция рельсы для ключа перелёта постера (один тайтл бывает в двух рельсах).
             else ->
-                PosterLazyRow(
-                    items = state.items,
-                    key = key,
-                    onLoadMore = onLoadMore,
-                    prefetchThreshold = prefetchThreshold,
-                    dimens = dimens,
-                    item = item,
-                )
+                CompositionLocalProvider(LocalPosterSection provides "rail:$title") {
+                    PosterLazyRow(
+                        items = state.items,
+                        key = key,
+                        onLoadMore = onLoadMore,
+                        prefetchThreshold = prefetchThreshold,
+                        dimens = dimens,
+                        item = item,
+                    )
+                }
         }
     }
 }

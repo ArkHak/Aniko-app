@@ -1,11 +1,16 @@
 package com.aniko.app
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -34,6 +39,8 @@ import com.aniko.app.navigation.TitleNavigator
 import com.aniko.app.navigation.navigateToTabRoot
 import com.aniko.data.locale.LocaleStore
 import com.aniko.data.theme.ThemeStore
+import com.aniko.ui.transition.LocalPosterVisibilityScope
+import com.aniko.ui.transition.LocalSharedTransitionScope
 
 /**
  * Граф маршрутов основного каркаса — вынесен из [App.kt] в отдельный файл (detekt
@@ -52,14 +59,35 @@ internal fun AnixNavGraph(
     themeStore: ThemeStore,
     modifier: Modifier = Modifier,
 ) {
-    NavHost(
-        navController = navController,
-        startDestination = AnixDestination.Home,
-        modifier = modifier,
-    ) {
-        listSectionRoutes(navController, paneStack, titleNavigator)
-        titleDetailRoutes(navController, titleNavigator)
-        chromeRoutes(navController, localeStore, themeStore)
+    // P17.T4 — корень shared-element переходов (постер карточки → обложка экрана тайтла), см.
+    // `com.aniko.ui.transition.SharedPoster.kt`. Маршруты отдают свой анимационный scope через
+    // [WithPosterTransitionScope].
+    SharedTransitionLayout(modifier = modifier) {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            NavHost(
+                navController = navController,
+                startDestination = AnixDestination.Home,
+            ) {
+                listSectionRoutes(navController, paneStack, titleNavigator)
+                titleDetailRoutes(navController, titleNavigator)
+                chromeRoutes(navController, localeStore, themeStore)
+            }
+        }
+    }
+}
+
+/**
+ * `composable<T>`, отдающий анимационный scope маршрута постерам внутри
+ * ([LocalPosterVisibilityScope]) — без него `sharedPosterSource`/`sharedPosterTarget` не участвуют в
+ * переходе (P17.T4). Переходы маршрута — как у обычного `composable` (`null` — дефолт `NavHost`).
+ */
+private inline fun <reified T : Any> NavGraphBuilder.posterComposable(
+    noinline enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
+    noinline exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T>(enterTransition = enterTransition, exitTransition = exitTransition) { entry ->
+        CompositionLocalProvider(LocalPosterVisibilityScope provides this) { content(entry) }
     }
 }
 
@@ -135,7 +163,7 @@ private fun NavGraphBuilder.listSectionRoutes(
     paneStack: DetailPaneStack,
     titleNavigator: TitleNavigator,
 ) {
-    composable<AnixDestination.Home>(
+    posterComposable<AnixDestination.Home>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
@@ -154,19 +182,19 @@ private fun NavGraphBuilder.listSectionRoutes(
             )
         }
     }
-    composable<AnixDestination.Search>(
+    posterComposable<AnixDestination.Search>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
         ListDetailHost(paneStack) { SearchScreen(onReleaseClick = titleNavigator::openTitle) }
     }
-    composable<AnixDestination.Schedule>(
+    posterComposable<AnixDestination.Schedule>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
         ListDetailHost(paneStack) { ScheduleScreen() }
     }
-    composable<AnixDestination.Library>(
+    posterComposable<AnixDestination.Library>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
@@ -185,7 +213,7 @@ private fun NavGraphBuilder.titleDetailRoutes(
     navController: NavHostController,
     titleNavigator: TitleNavigator,
 ) {
-    composable<AnixDestination.ReleaseDetails> { entry ->
+    posterComposable<AnixDestination.ReleaseDetails> { entry ->
         val route: AnixDestination.ReleaseDetails = entry.toRoute()
         ReleaseDetailsScreen(
             releaseId = route.releaseId,

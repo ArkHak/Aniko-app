@@ -190,6 +190,7 @@ private fun LibraryRowCell(
     Box {
         ProgressRow(
             posterUrl = release.posterUrl,
+            transitionReleaseId = release.id,
             title = release.title,
             watchedEpisodes = release.lastViewEpisode,
             totalEpisodes = release.episodesTotal,

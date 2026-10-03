@@ -1,5 +1,11 @@
 package com.aniko.app.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -7,7 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -71,14 +81,24 @@ fun ListDetailHost(
     Box(modifier = modifier.fillMaxSize()) {
         listPane()
 
-        if (drawerRoute != null) {
+        // P17.T4 — ящик выезжает справа (и уезжает при закрытии), а не появляется рывком; на время
+        // ухода в нём остаётся последний показанный тайтл ([lastRoute]), иначе он опустел бы
+        // посреди анимации.
+        var lastRoute by remember { mutableStateOf(drawerRoute) }
+        if (drawerRoute != null) lastRoute = drawerRoute
+        AnimatedVisibility(
+            visible = drawerRoute != null,
+            modifier = Modifier.align(Alignment.TopEnd),
+            enter = slideInHorizontally(tween(DRAWER_ANIMATION_MS)) { it } + fadeIn(tween(DRAWER_ANIMATION_MS)),
+            exit = slideOutHorizontally(tween(DRAWER_ANIMATION_MS)) { it } + fadeOut(tween(DRAWER_ANIMATION_MS)),
+        ) {
+            val shownRoute = lastRoute ?: return@AnimatedVisibility
             // border-left 1px --w09 из мокапа — рисуем через drawBehind (Modifier.border умеет
             // только все четыре стороны), поверх собственного фона ящика.
             val borderColor = AnixThemeTokens.colors.overlay09
             Box(
                 modifier =
                     Modifier
-                        .align(Alignment.TopEnd)
                         .fillMaxHeight()
                         .width(DETAIL_DRAWER_WIDTH)
                         // box-shadow:-24px 0 60px rgba(0,0,0,0.4) — Compose не даёт задать смещение
@@ -100,7 +120,7 @@ fun ListDetailHost(
                 // DetailPaneContent возьмёт ОДИН И ТОТ ЖЕ ViewModelStoreOwner для всех тайтлов
                 // подряд, и при клике по другому релизу в списке пользователь увидит старые
                 // данные предыдущего тайтла.
-                key(drawerRoute) { DetailPaneContent(drawerRoute) }
+                key(shownRoute) { DetailPaneContent(shownRoute) }
             }
         }
     }
@@ -133,3 +153,6 @@ private fun DetailPaneContent(route: DetailPaneRoute) {
 private val DETAIL_DRAWER_WIDTH = 520.dp
 private val DETAIL_DRAWER_SHADOW_ELEVATION = 24.dp
 private val DETAIL_DRAWER_BORDER_WIDTH = 1.dp
+
+/** Длительность выезда/ухода ящика деталей (P17.T4). */
+private const val DRAWER_ANIMATION_MS = 260

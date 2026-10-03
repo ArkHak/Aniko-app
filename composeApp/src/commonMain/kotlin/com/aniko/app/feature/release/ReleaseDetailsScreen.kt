@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,6 +55,7 @@ import com.aniko.model.VideoHost
 import com.aniko.model.VoiceType
 import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.adaptive.LocalAnixWindowSize
+import com.aniko.ui.component.AnixAsyncImage
 import com.aniko.ui.component.AnixAvatar
 import com.aniko.ui.component.AnixErrorState
 import com.aniko.ui.component.AnixIcon
@@ -65,6 +67,8 @@ import com.aniko.ui.skeleton.SkeletonContainer
 import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.pressedPosterUrl
+import com.aniko.ui.transition.sharedPosterTarget
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -147,7 +151,8 @@ fun ReleaseDetailsScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                state.isLoading && state.release == null -> ReleaseDetailsSkeleton(modifier = Modifier.fillMaxSize())
+                state.isLoading && state.release == null ->
+                    ReleaseDetailsSkeleton(releaseId = releaseId, modifier = Modifier.fillMaxSize())
 
                 state.errorMessage != null && state.release == null ->
                     AnixErrorState(
@@ -520,16 +525,31 @@ private val DRAWER_BOTTOM_PADDING = 30.dp
 /**
  * P17.T3 — скелетон карточки тайтла: обложка-герой во всю ширину, заголовок, мета-строки, кнопки
  * «Смотреть»/статус и абзац описания — те же блоки и порядок, что у загруженного экрана.
+ *
+ * P17.T4: если тайтл открыли касанием постера, обложка — уже эта картинка (а не заглушка) и цель
+ * перелёта постера: экран загружается позже анимации перехода, и без готовой цели постер не
+ * «прилетел» бы никуда (проверено записью экрана iOS-симулятора).
  */
 @Composable
-private fun ReleaseDetailsSkeleton(modifier: Modifier = Modifier) {
+private fun ReleaseDetailsSkeleton(
+    releaseId: Int,
+    modifier: Modifier = Modifier,
+) {
     val dimens = AnixThemeTokens.dimens
+    val pressedUrl = pressedPosterUrl(releaseId)
     SkeletonContainer(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(dimens.space12)) {
-            SkeletonBox(
-                modifier = Modifier.fillMaxWidth().height(RELEASE_SKELETON_HERO_HEIGHT),
-                shape = RectangleShape,
-            )
+            val heroModifier = Modifier.fillMaxWidth().height(RELEASE_SKELETON_HERO_HEIGHT)
+            if (pressedUrl != null) {
+                AnixAsyncImage(
+                    model = pressedUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = heroModifier.sharedPosterTarget(releaseId),
+                )
+            } else {
+                SkeletonBox(modifier = heroModifier, shape = RectangleShape)
+            }
             Column(
                 modifier = Modifier.padding(horizontal = dimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(dimens.space12),

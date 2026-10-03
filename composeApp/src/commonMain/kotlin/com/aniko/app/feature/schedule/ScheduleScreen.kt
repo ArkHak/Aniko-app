@@ -293,6 +293,7 @@ private fun ScheduleDaysList(
                     // episodesTotal вместо выдумывания нового поля модели, см. KDoc ProgressRow.
                     ProgressRow(
                         posterUrl = release.posterUrl,
+                        transitionReleaseId = release.id,
                         title = release.title,
                         watchedEpisodes = release.episodesReleased,
                         totalEpisodes = release.episodesTotal,
@@ -402,6 +403,7 @@ private fun DayColumn(
                 items(releases, key = { it.id }) { release ->
                     ProgressRow(
                         posterUrl = release.posterUrl,
+                        transitionReleaseId = release.id,
                         title = release.title,
                         watchedEpisodes = release.episodesReleased,
                         totalEpisodes = release.episodesTotal,
