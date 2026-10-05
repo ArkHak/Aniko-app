@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aniko.app.feature.release.sortedForVoicePicker
 import com.aniko.data.voicepin.LocalVoicePinStore
 import com.aniko.model.Episode
 import com.aniko.model.VoiceType
@@ -739,9 +740,7 @@ internal fun AudioPickerOverlay(
         remember(voiceTypes, pinnedIds) {
             // Тот же порядок, что в Detail (ReleaseEpisodesSection): локальные пины → серверные
             // pinned → остальные (ревью Волны 3, P2).
-            voiceTypes.sortedWith(
-                compareByDescending<VoiceType> { it.id in pinnedIds }.thenByDescending { it.pinned },
-            )
+            voiceTypes.sortedForVoicePicker(pinnedIds)
         }
     // Живая проверка нашла: список озвучек у некоторых релизов доходит до 10+ студий, а старая
     // версия рисовала их обычным `Column.forEach` без ограничения высоты и без скролла — панель

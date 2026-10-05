@@ -11,6 +11,7 @@ import com.aniko.data.voicepin.LocalVoicePinStore
 import com.aniko.data.voicepreference.TitleVoicePreferenceStore
 import com.aniko.model.AnixError
 import com.aniko.model.Episode
+import com.aniko.model.EpisodeSource
 import com.aniko.model.ListStatus
 import com.aniko.model.Release
 import com.aniko.model.ReleaseDetails
@@ -370,8 +371,12 @@ class ReleaseDetailsViewModel(
      * просто недавно использованной (решение пользователя 2026-09-24). Разрешённая до играбельной
      * пары пара дополнительно записывается в стор — сам факт "Смотреть" тоже фиксирует выбор.
      *
-     * Возвращает `null`, если резолвить нечего (нет типов/источников/серий), воспроизведение
-     * заблокировано ([ReleaseDetailsUiState.isLicensedPlaybackBlocked] — легализованный тайтл,
+     * Если у выбранной озвучки ни один источник не дал серий, перебираются остальные озвучки в
+     * порядке пикера ([playbackVoiceOrder]/[findFirstPlayable]); итог записывается в стейт и стор.
+     *
+     * Возвращает `null`, если резолвить нечего (ни одна озвучка не дала серий — тогда
+     * [ReleaseDetailsUiState.episodesStepError] = [LoadError.NOTHING_PLAYABLE], не молчаливый
+     * no-op), воспроизведение заблокировано ([ReleaseDetailsUiState.isLicensedPlaybackBlocked] — легализованный тайтл,
      * guard нужен и при скрытой кнопке "Смотреть": обход через deep link/внешний вызов не должен
      * запускать плеер) или шаг упал — `ReleaseDetailsScreen` в этом случае просто не переходит в
      * плеер, ошибка попадает в то же поле [ReleaseDetailsUiState.episodesStepError], что и у
@@ -386,7 +391,10 @@ class ReleaseDetailsViewModel(
 
         _uiState.update { it.copy(isResolvingPlay = true) }
         return try {
-            resolvePlayTargetChain(releaseId, release)
+            // Ни одна озвучка не дала серий — не молчим, а показываем типизированную ошибку.
+            resolvePlayTargetChain(releaseId, release).also { target ->
+                if (target == null) _uiState.update { it.copy(episodesStepError = LoadError.NOTHING_PLAYABLE) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -405,7 +413,8 @@ class ReleaseDetailsViewModel(
      *
      * Источники перебираются до первого с непустым списком серий: опустевшие хосты
      * (`episodesCount == 0` или фактически пустой ответ `episodes`) пропускаются, иначе мёртвый
-     * первый источник озвучки молча блокировал старт воспроизведения всего тайтла.
+     * первый источник озвучки молча блокировал старт воспроизведения всего тайтла. Если пуста
+     * вся выбранная озвучка — следующая по порядку пикера (см. [findFirstPlayable]).
      */
     @Suppress("ReturnCount")
     private suspend fun resolvePlayTargetChain(
@@ -415,41 +424,33 @@ class ReleaseDetailsViewModel(
         val state = _uiState.value
         val types = state.voiceTypes.ifEmpty { episodeRepository.voiceTypes(releaseId) }
         val saved = titleVoicePreferenceStore.load(releaseId)
+        val localPinnedIds = localVoicePinStore.pinnedIds().first()
 
         val type =
             chooseDefaultVoiceType(
                 types = types,
                 selectedTypeId = state.selectedTypeId,
-                localPinnedIds = localVoicePinStore.pinnedIds().first(),
+                localPinnedIds = localPinnedIds,
                 savedTypeId = saved?.typeId,
             ) ?: return null
 
-        val sources = episodeRepository.sources(releaseId, type.id)
         // Сохранённый sourceId валиден только в паре со своим typeId: id источников не общий
         // пул между типами (см. KDoc [resolveDeepLinkEpisode]).
         val savedSourceId = saved?.takeIf { it.typeId == type.id }?.sourceId
-        // Опустевшие источники (episodesCount == 0 — у хоста больше нет серий этого тайтла)
-        // идут в конец кандидатов: слепой выбор первого источника давал пустой список серий,
-        // и "Смотреть" молча не запускало плеер (живая находка 2026-09-28: у релиза 74 первым
-        // источником AniDUB стоит Sibnet с episodes_count=0 при живом Kodik следом).
-        // null-счётчик = сервер не сообщил количество, такой источник не штрафуем.
-        val prioritized = sources.sortedBy { if (it.episodesCount == 0) 1 else 0 }
-        val candidates =
-            (
-                listOfNotNull(
-                    prioritized.firstOrNull { it.id == state.selectedSourceId && state.selectedTypeId == type.id },
-                    savedSourceId?.let { id -> prioritized.firstOrNull { it.id == id } },
-                ) + prioritized
-            ).distinctBy { it.id }
-        // Счётчик эпизодов — только подсказка: даже у источника с episodesCount > 0 список
-        // серий может прийти пустым, поэтому перебираем кандидатов до первого непустого.
-        val (source, episodes) =
-            candidates.firstNotNullOfOrNull { candidate ->
-                episodeRepository
-                    .episodes(releaseId, type.id, candidate.id)
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { candidate to it }
-            } ?: return null
+        val selectedSourceId = state.selectedSourceId?.takeIf { state.selectedTypeId == type.id }
+        // Предпочтённая озвучка может оказаться пустой целиком (живая находка 2026-10-02: у
+        // релиза 19081 запиненная озвучка с единственным Kodik отдала `episodes: []`, и
+        // "Смотреть" молча ничего не делало) — тогда идём по остальным озвучкам в порядке пикера.
+        val preferredSourceIds = listOfNotNull(selectedSourceId, savedSourceId)
+        val playable =
+            findFirstPlayable(
+                voiceOrder = playbackVoiceOrder(types, type, localPinnedIds),
+                loadSources = { episodeRepository.sources(releaseId, it.id) },
+                preferredSourceIds = { if (it.id == type.id) preferredSourceIds else emptyList() },
+                loadEpisodes = { voice, candidate -> episodeRepository.episodes(releaseId, voice.id, candidate.id) },
+            ) ?: return null
+        val source = playable.source
+        val episodes = playable.episodes
         val resumePosition = release.lastViewEpisode?.let { last -> episodes.firstOrNull { it.position == last } }
         val position = (resumePosition ?: episodes.first()).position
 
@@ -457,16 +458,17 @@ class ReleaseDetailsViewModel(
         _uiState.update {
             it.copy(
                 voiceTypes = types,
-                selectedTypeId = type.id,
-                sources = sources,
+                selectedTypeId = playable.type.id,
+                sources = playable.sources,
                 selectedSourceId = source.id,
                 episodes = episodes,
+                episodesStepError = null,
                 watchedOverrides = emptyMap(),
                 localToggleOverrides = emptyMap(),
             )
         }
         // Дошли до играбельной пары — "Смотреть" само по себе фиксирует выбор (dubbing memory).
-        titleVoicePreferenceStore.save(releaseId, type.id, source.id)
+        titleVoicePreferenceStore.save(releaseId, playable.type.id, source.id)
         observeWatchedForSource(releaseId, source.id)
         return PlayTarget(sourceId = source.id, position = position, host = source.host)
     }
@@ -642,6 +644,59 @@ internal fun chooseDefaultVoiceType(
         ?: types.firstOrNull { it.id in localPinnedIds }
         ?: types.firstOrNull { it.id == savedTypeId }
         ?: types.firstOrNull()
+
+/**
+ * Порядок озвучек в пикерах (`ReleaseEpisodesSection`, `PlayerOverlay`): локально закреплённые
+ * ([localPinnedIds], `LocalVoicePinStore`) первыми, затем серверные [VoiceType.pinned], затем
+ * остальные; внутри группы — серверный порядок (`sortedWith` стабилен).
+ */
+internal fun List<VoiceType>.sortedForVoicePicker(localPinnedIds: Set<Int>): List<VoiceType> =
+    sortedWith(compareByDescending<VoiceType> { it.id in localPinnedIds }.thenByDescending { it.pinned })
+
+/**
+ * Порядок перебора озвучек кнопкой "Смотреть": сначала [preferred] (итог
+ * [chooseDefaultVoiceType]), затем остальные в порядке пикера ([sortedForVoicePicker]).
+ */
+internal fun playbackVoiceOrder(
+    types: List<VoiceType>,
+    preferred: VoiceType,
+    localPinnedIds: Set<Int>,
+): List<VoiceType> = (listOf(preferred) + types.sortedForVoicePicker(localPinnedIds)).distinctBy { it.id }
+
+/** Первая играбельная пара озвучка/источник, найденная [findFirstPlayable]. */
+internal data class PlayableSelection(
+    val type: VoiceType,
+    val sources: List<EpisodeSource>,
+    val source: EpisodeSource,
+    val episodes: List<Episode>,
+)
+
+/**
+ * Перебирает озвучки [voiceOrder] и их источники до первого непустого списка серий.
+ *
+ * Внутри озвучки сначала [preferredSourceIds] (явный выбор/dubbing memory), затем остальные
+ * источники, опустевшие (`episodesCount == 0`) — в конце: счётчик только подсказка, поэтому
+ * они всё равно пробуются. Ошибки загрузчиков пробрасываются как есть.
+ *
+ * Возвращает `null`, если ни одна озвучка не дала серий.
+ */
+internal suspend fun findFirstPlayable(
+    voiceOrder: List<VoiceType>,
+    loadSources: suspend (VoiceType) -> List<EpisodeSource>,
+    preferredSourceIds: (VoiceType) -> List<Int>,
+    loadEpisodes: suspend (VoiceType, EpisodeSource) -> List<Episode>,
+): PlayableSelection? {
+    for (type in voiceOrder) {
+        val sources = loadSources(type)
+        val prioritized = sources.sortedBy { if (it.episodesCount == 0) 1 else 0 }
+        val preferred = preferredSourceIds(type).mapNotNull { id -> prioritized.firstOrNull { it.id == id } }
+        for (candidate in (preferred + prioritized).distinctBy { it.id }) {
+            val episodes = loadEpisodes(type, candidate)
+            if (episodes.isNotEmpty()) return PlayableSelection(type, sources, candidate, episodes)
+        }
+    }
+    return null
+}
 
 private fun Exception.toLoadError(): LoadError {
     val error = this as? AnixError ?: return LoadError.GENERIC

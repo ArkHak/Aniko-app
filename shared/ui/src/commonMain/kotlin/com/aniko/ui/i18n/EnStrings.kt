@@ -108,6 +108,7 @@ val EnStrings: Strings =
         override val releaseLoadError = "Couldn't load the title"
         override val releaseDetailsLoadError = "Couldn't load additional details"
         override val releaseEpisodesLoadError = "Couldn't load episodes"
+        override val releaseNothingPlayable = "No episodes available in any voice-over"
         override val searchPlaceholder = "Search anime…"
         override val searchEmptyPrompt = "Enter a title to find a release"
         override val searchError = "Search failed"

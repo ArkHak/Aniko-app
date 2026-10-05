@@ -188,6 +188,9 @@ interface Strings {
     val releaseDetailsLoadError: String
     val releaseEpisodesLoadError: String
 
+    /** "Смотреть" перебрало все озвучки и источники, но серий нет нигде. */
+    val releaseNothingPlayable: String
+
     // --- Поиск ---
     val searchPlaceholder: String
     val searchEmptyPrompt: String

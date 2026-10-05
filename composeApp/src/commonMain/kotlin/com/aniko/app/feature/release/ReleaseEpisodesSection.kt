@@ -145,6 +145,7 @@ private fun LoadError?.toEpisodesMessage(strings: Strings): String =
         LoadError.NO_CONNECTION -> strings.commonErrorNoConnection
         LoadError.UNAUTHORIZED -> strings.commonErrorUnauthorized
         LoadError.GENERIC, null -> strings.releaseEpisodesLoadError
+        LoadError.NOTHING_PLAYABLE -> strings.releaseNothingPlayable
     }
 
 /** Локальный клиентский фильтр списка типов озвучки (P8.T6) — не сетевой параметр. */
@@ -174,10 +175,7 @@ private fun VoiceTypeSelector(
     var filter by remember { mutableStateOf(VoiceFilter.ALL) }
     val sorted =
         remember(voiceTypes, localPinnedIds) {
-            voiceTypes.sortedWith(
-                compareByDescending<VoiceType> { localPinnedIds.contains(it.id) }
-                    .thenByDescending { it.pinned },
-            )
+            voiceTypes.sortedForVoicePicker(localPinnedIds)
         }
     val sameCastNotes = remember(voiceTypes) { computeSameCastNotes(voiceTypes) }
     val filtered =

@@ -1225,7 +1225,7 @@ internal fun LoadError?.toReleaseMessage(strings: Strings): String =
     when (this) {
         LoadError.NO_CONNECTION -> strings.commonErrorNoConnection
         LoadError.UNAUTHORIZED -> strings.commonErrorUnauthorized
-        LoadError.GENERIC, null -> strings.releaseLoadError
+        LoadError.GENERIC, LoadError.NOTHING_PLAYABLE, null -> strings.releaseLoadError
     }
 
 /**
@@ -1240,7 +1240,7 @@ private fun LoadError?.toDetailsMessage(strings: Strings): String =
     when (this) {
         LoadError.NO_CONNECTION -> strings.commonErrorNoConnection
         LoadError.UNAUTHORIZED -> strings.commonErrorUnauthorized
-        LoadError.GENERIC, null -> strings.releaseDetailsLoadError
+        LoadError.GENERIC, LoadError.NOTHING_PLAYABLE, null -> strings.releaseDetailsLoadError
     }
 
 private fun formatGrade(grade: Double): String {

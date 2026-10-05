@@ -108,6 +108,7 @@ val RuStrings: Strings =
         override val releaseLoadError = "Не удалось загрузить релиз"
         override val releaseDetailsLoadError = "Не удалось загрузить дополнительную информацию"
         override val releaseEpisodesLoadError = "Не удалось загрузить серии"
+        override val releaseNothingPlayable = "Нет доступных серий ни в одной озвучке"
         override val searchPlaceholder = "Поиск аниме…"
         override val searchEmptyPrompt = "Введите название, чтобы найти релиз"
         override val searchError = "Не удалось выполнить поиск"
