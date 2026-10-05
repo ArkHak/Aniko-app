@@ -566,6 +566,17 @@ interface Strings {
     val offlineBannerTitle: String
     val offlineBannerDescription: String
 
+    // Пометка устаревших данных экрана (кэш старше TTL, фоновое обновление не удалось).
+    val staleDataNoConnection: String
+    val staleDataRefreshFailed: String
+
+    /** «обновлено {age}», где age — результат одной из функций ниже. */
+    val staleDataUpdatedAgo: (age: String) -> String
+    val staleDataJustNow: String
+    val staleDataMinutesAgo: (minutes: Int) -> String
+    val staleDataHoursAgo: (hours: Int) -> String
+    val staleDataDaysAgo: (days: Int) -> String
+
     // --- Share / deep link (P10.T7/P10.T9) ---
     val shareButtonContentDescription: String
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class ScheduleUiState(
     val isLoading: Boolean = false,
@@ -22,6 +23,10 @@ data class ScheduleUiState(
     // (см. [ScheduleViewModel]) и переживают перезагрузку/retry расписания (см. [load]).
     val selectedDay: WeekDay = WeekDay.MONDAY,
     val today: WeekDay = WeekDay.MONDAY,
+    /** Показан устаревший кэш, а обновить его не удалось — причина для пометки над расписанием. */
+    val staleError: LoadError? = null,
+    /** Когда показанное расписание попало в кэш (возраст в пометке); `null` — неизвестно. */
+    val staleSince: Instant? = null,
 )
 
 /** См. `LoadError` в `ReleaseDetailsViewModel` — тот же смысл значений, отдельная копия (не
@@ -75,11 +80,21 @@ class ScheduleViewModel(
     private fun load() {
         // `.copy` вместо замены всего стейта на свежий `ScheduleUiState(...)` (как было до P9.T5) —
         // иначе retry() сбрасывал бы выбранный пользователем день обратно на "сегодня".
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        // Уже показанное расписание не прячется за индикатор загрузки: retry из пометки
+        // «данные устарели» обновляет поверх него.
+        _uiState.update { it.copy(isLoading = it.schedule == null, errorMessage = null) }
         viewModelScope.launch {
             try {
                 scheduleRepository.observeSchedule().collect { cached ->
-                    _uiState.update { it.copy(isLoading = false, schedule = cached.value, errorMessage = null) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            schedule = cached.value,
+                            errorMessage = null,
+                            staleError = cached.refreshError?.toLoadError(),
+                            staleSince = cached.fetchedAt.takeIf { cached.refreshError != null },
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -48,7 +48,7 @@ internal fun <T> cacheFirstFlow(
             if (error != null) throw error
             val fetched = local.first()
             if (fetched != null) {
-                emit(Cached(value = fetched, origin = Cached.Origin.NETWORK, isStale = false))
+                emit(Cached(value = fetched, origin = Cached.Origin.NETWORK, isStale = false, fetchedAt = stampAt()))
             }
             return@flow
         }
@@ -56,18 +56,26 @@ internal fun <T> cacheFirstFlow(
         val fetchedAt = stampAt()
         val isFresh = fetchedAt != null && policy.isFresh(fetchedAt, clock.now())
         if (isFresh) {
-            emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = false))
+            emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = false, fetchedAt = fetchedAt))
             return@flow
         }
 
-        emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = true))
+        emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = true, fetchedAt = fetchedAt))
         val error = runRefreshCatching(refresh)
         if (error != null) {
-            emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = true, refreshError = error))
+            emit(
+                Cached(
+                    value = cached,
+                    origin = Cached.Origin.CACHE,
+                    isStale = true,
+                    refreshError = error,
+                    fetchedAt = fetchedAt,
+                ),
+            )
             return@flow
         }
         val refreshed = local.first() ?: cached
-        emit(Cached(value = refreshed, origin = Cached.Origin.NETWORK, isStale = false))
+        emit(Cached(value = refreshed, origin = Cached.Origin.NETWORK, isStale = false, fetchedAt = stampAt()))
     }
 
 /** [refresh]-исключения — только [AnixError] (контракт data-слоя), всё остальное — падение с багом. */

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.feature.comments.CommentMessage
 import com.aniko.app.feature.release.rating.ReleaseRatingSection
 import com.aniko.app.navigation.LocalTitleNavigator
+import com.aniko.app.ui.StaleDataNotice
 import com.aniko.data.voicepin.LocalVoicePinStore
 import com.aniko.model.Episode
 import com.aniko.model.ListStatus
@@ -123,7 +124,6 @@ fun ReleaseDetailsScreen(
 ) {
     LaunchedEffect(releaseId) { viewModel.load(releaseId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val strings = LocalStrings.current
     val titleNavigator = LocalTitleNavigator.current
     val windowSize = LocalAnixWindowSize.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -157,7 +157,7 @@ fun ReleaseDetailsScreen(
 
                 state.errorMessage != null && state.release == null ->
                     AnixErrorState(
-                        message = state.errorMessage.toReleaseMessage(strings),
+                        message = state.errorMessage.toReleaseMessage(LocalStrings.current),
                         onRetry = viewModel::retry,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -176,6 +176,7 @@ fun ReleaseDetailsScreen(
                         onChangeListStatus = viewModel::changeListStatus,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onRetryDetails = viewModel::retryDetails,
+                        onRetryStale = viewModel::retryStaleRelease,
                         onOpenTitle = titleNavigator::openTitle,
                         onOpenComments = titleNavigator::openComments,
                         onShareClick = onShareClick,
@@ -285,6 +286,7 @@ private fun ReleaseDetailsContent(
     onChangeListStatus: (ListStatus?) -> Unit,
     onToggleFavorite: () -> Unit,
     onRetryDetails: () -> Unit,
+    onRetryStale: () -> Unit,
     onOpenTitle: (Int) -> Unit,
     onOpenComments: (Int) -> Unit,
     onShareClick: () -> Unit,
@@ -336,6 +338,10 @@ private fun ReleaseDetailsContent(
             onBackClick = onBackClick,
             modifier = if (isCompact || isExpanded) Modifier else sectionModifier,
         )
+
+        // Под шапкой, а не над ней: сверху — обложка край-в-край под статус-баром с кнопкой
+        // «назад» и целью перелёта постера (P17.T4), строка поверх них мешала бы обоим.
+        StaleDataNotice(state.staleError?.let { it == LoadError.NO_CONNECTION }, state.staleSince, onRetryStale)
 
         ReleaseRatingSection(releaseId = release.id, averageGrade = release.grade, modifier = sectionModifier)
 

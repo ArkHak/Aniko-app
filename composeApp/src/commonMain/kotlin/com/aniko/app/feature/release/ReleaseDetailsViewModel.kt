@@ -2,6 +2,7 @@ package com.aniko.app.feature.release
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aniko.data.cache.Cached
 import com.aniko.data.geo.GeoRegionStore
 import com.aniko.data.repository.CommentRepository
 import com.aniko.data.repository.EpisodeRepository
@@ -110,9 +111,7 @@ class ReleaseDetailsViewModel(
         viewModelScope.launch { geoRegionStore.refreshIfStale() }
         viewModelScope.launch {
             try {
-                releaseRepository.observeRelease(releaseId).collect { cached ->
-                    _uiState.update { it.copy(isLoading = false, release = cached.value, errorMessage = null) }
-                }
+                releaseRepository.observeRelease(releaseId).collect { cached -> applyCachedRelease(cached) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -127,6 +126,37 @@ class ReleaseDetailsViewModel(
 
     fun retry() {
         loadedReleaseId?.let { load(it) }
+    }
+
+    /**
+     * Повтор фонового обновления устаревшего релиза (пометка «данные устарели»): в отличие от
+     * [retry] не сбрасывает экран в скелетон и не перезапускает шаги деталей/серий — только
+     * заново проходит cache-first поток релиза поверх уже показанных данных.
+     */
+    @Suppress("TooGenericExceptionCaught") // Та же схема, что в load: ошибку видно пометкой, не падением.
+    fun retryStaleRelease() {
+        val releaseId = loadedReleaseId ?: return
+        viewModelScope.launch {
+            try {
+                releaseRepository.observeRelease(releaseId).collect { cached -> applyCachedRelease(cached) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(staleError = e.toLoadError()) }
+            }
+        }
+    }
+
+    private fun applyCachedRelease(cached: Cached<Release>) {
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                release = cached.value,
+                errorMessage = null,
+                staleError = cached.refreshError?.toLoadError(),
+                staleSince = cached.fetchedAt.takeIf { cached.refreshError != null },
+            )
+        }
     }
 
     /** Повторная попытка только расширенной карточки — не трогает уже отрисованный базовый релиз. */

@@ -143,6 +143,8 @@ class CacheFirstFlowTest {
             assertEquals(Cached.Origin.CACHE, second.origin)
             assertTrue(second.isStale)
             assertEquals(networkError, second.refreshError)
+            // Возраст показанного кэша — для пометки «данные N ч назад» в UI.
+            assertEquals(fetchedAt, second.fetchedAt)
         }
 
     @Test

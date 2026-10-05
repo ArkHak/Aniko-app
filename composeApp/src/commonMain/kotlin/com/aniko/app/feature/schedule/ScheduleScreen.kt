@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.navigation.LocalTitleNavigator
+import com.aniko.app.ui.StaleDataNotice
 import com.aniko.model.Release
 import com.aniko.model.Schedule
 import com.aniko.model.WeekDay
@@ -53,6 +54,7 @@ import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Instant
 
 /**
  * Экран расписания выхода эпизодов по дням недели (P5.T2-задел, доработан P9.T4-T6, P13.T5).
@@ -127,6 +129,9 @@ fun ScheduleScreen(
                     today = state.today,
                     windowSize = windowSize,
                     onDaySelected = viewModel::selectDay,
+                    staleError = state.staleError,
+                    staleSince = state.staleSince,
+                    onRetry = viewModel::retry,
                 )
         }
     }
@@ -142,6 +147,9 @@ private fun ScheduleContent(
     today: WeekDay,
     windowSize: AnixWindowSize,
     onDaySelected: (WeekDay) -> Unit,
+    staleError: LoadError?,
+    staleSince: Instant?,
+    onRetry: () -> Unit,
 ) {
     val dimens = AnixThemeTokens.dimens
     val strings = LocalStrings.current
@@ -156,6 +164,7 @@ private fun ScheduleContent(
     // паддинга колонки — он сам задаёт свой отступ, остаток контента собран во вложенную колонку
     // со своим нижним паддингом, иначе отступ бы удвоился на границе заголовка.
     Column(modifier = Modifier.fillMaxSize()) {
+        StaleDataNotice(staleError?.let { it == LoadError.NO_CONNECTION }, staleSince, onRetry)
         ExpandedScreenTitle(text = title)
 
         Column(

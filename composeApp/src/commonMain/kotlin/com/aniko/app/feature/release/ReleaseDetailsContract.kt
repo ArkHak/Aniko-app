@@ -9,6 +9,7 @@ import com.aniko.model.ReleaseStreamingPlatform
 import com.aniko.model.UserRegion
 import com.aniko.model.VideoHost
 import com.aniko.model.VoiceType
+import kotlin.time.Instant
 
 /**
  * UI-состояние Title Detail (P7.T7-T13, Трек C плана).
@@ -79,6 +80,10 @@ data class ReleaseDetailsUiState(
     // Кнопка "Смотреть" (P7.T7) идёт по цепочке types -> sources -> episodes сама — отдельный
     // индикатор, чтобы не путать с isEpisodesStepLoading (ручной выбор чипов пользователем).
     val isResolvingPlay: Boolean = false,
+    /** Показан устаревший кэш релиза, а обновить его не удалось — причина для пометки на экране. */
+    val staleError: LoadError? = null,
+    /** Когда показанный релиз попал в кэш (возраст в пометке); `null` — неизвестно. */
+    val staleSince: Instant? = null,
 )
 
 /**
