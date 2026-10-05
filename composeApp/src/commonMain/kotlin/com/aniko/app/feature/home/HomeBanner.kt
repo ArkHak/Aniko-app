@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,10 +83,14 @@ fun HomeBanner(
 
         val errorMessage = state.errorMessage
         when {
-            state.isLoading && state.items.isEmpty() ->
+            state.isLoading && state.items.isEmpty() -> {
                 SkeletonContainer(modifier = bannerPlaceholderModifier(bannerHeight, dimens.spaceM)) {
                     SkeletonBox(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(dimens.cornerL))
                 }
+                // Место под точки пейджера (с тем же зазором spaceS от Column выше): без него
+                // приход баннеров сдвигал всё ниже на 16dp (найдено записью Android-эмулятора).
+                Spacer(modifier = Modifier.height(INDICATOR_DOT_SIZE_SELECTED))
+            }
 
             errorMessage != null && state.items.isEmpty() ->
                 AnixErrorState(

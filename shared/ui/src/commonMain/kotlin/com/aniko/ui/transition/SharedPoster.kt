@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import coil3.memory.MemoryCache
 
 /**
  * P17.T4 — «постер перелетает» из карточки в обложку экрана тайтла (shared element).
@@ -35,10 +36,11 @@ val LocalPosterVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { 
 /** Секция экрана, в которой нарисован постер-источник (см. KDoc файла). */
 val LocalPosterSection = compositionLocalOf { DEFAULT_SECTION }
 
-/** Последний нажатый постер тайтла: секция-источник и картинка. */
+/** Последний нажатый постер тайтла: секция-источник, картинка и её ключ в памяти Coil. */
 private data class PressedPoster(
     val section: String,
     val url: String?,
+    val memoryCacheKey: MemoryCache.Key?,
 )
 
 /** `releaseId → последний нажатый постер` (см. KDoc файла). */
@@ -48,17 +50,20 @@ private val lastPressed = mutableStateMapOf<Int, PressedPoster>()
  * Постер-источник в карточке списка. [url] запоминается вместе с секцией: экран тайтла ещё до
  * загрузки данных показывает эту же картинку обложкой ([pressedPosterUrl]) — перелёту есть куда
  * «приземлиться» уже в первом кадре, а пользователь сразу видит знакомый арт вместо пустоты.
+ * [memoryCacheKey] — ключ уже загруженной картинки постера: обложка-цель рисует её синхронно,
+ * пока грузит свою, крупную ([pressedPosterMemoryKey]).
  */
 @Composable
 fun Modifier.sharedPosterSource(
     releaseId: Int,
     url: String?,
+    memoryCacheKey: MemoryCache.Key? = null,
 ): Modifier {
     val section = LocalPosterSection.current
-    return pointerInput(releaseId, section, url) {
+    return pointerInput(releaseId, section, url, memoryCacheKey) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            lastPressed[releaseId] = PressedPoster(section, url)
+            lastPressed[releaseId] = PressedPoster(section, url, memoryCacheKey)
         }
     }.sharedPoster(key = posterKey(section, releaseId))
 }
@@ -70,6 +75,12 @@ fun Modifier.sharedPosterTarget(releaseId: Int): Modifier =
 
 /** Картинка постера, по которому открыли тайтл [releaseId], или `null` (открыт не касанием). */
 fun pressedPosterUrl(releaseId: Int): String? = lastPressed[releaseId]?.url
+
+/**
+ * Ключ в памяти Coil картинки постера, по которому открыли тайтл [releaseId], или `null` —
+ * `placeholderMemoryCacheKey` обложки-цели, чтобы перелёт не начинался с заглушки загрузки.
+ */
+fun pressedPosterMemoryKey(releaseId: Int): MemoryCache.Key? = lastPressed[releaseId]?.memoryCacheKey
 
 @Composable
 private fun Modifier.sharedPoster(key: String): Modifier {

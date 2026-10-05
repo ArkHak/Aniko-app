@@ -69,6 +69,7 @@ import com.aniko.ui.i18n.Strings
 import com.aniko.ui.i18n.displayName
 import com.aniko.ui.theme.AnixDimens
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.pressedPosterMemoryKey
 import com.aniko.ui.transition.sharedPosterTarget
 
 /**
@@ -614,6 +615,7 @@ private fun CompactHeroHeader(
                     .height(HERO_COVER_HEIGHT)
                     .align(Alignment.TopCenter)
                     .sharedPosterTarget(release.id),
+            placeholderMemoryCacheKey = pressedPosterMemoryKey(release.id),
         )
         Box(
             modifier =

@@ -67,6 +67,7 @@ import com.aniko.ui.skeleton.SkeletonContainer
 import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.testing.AnixTestTags
 import com.aniko.ui.theme.AnixThemeTokens
+import com.aniko.ui.transition.pressedPosterMemoryKey
 import com.aniko.ui.transition.pressedPosterUrl
 import com.aniko.ui.transition.sharedPosterTarget
 import kotlinx.coroutines.launch
@@ -546,6 +547,7 @@ private fun ReleaseDetailsSkeleton(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = heroModifier.sharedPosterTarget(releaseId),
+                    placeholderMemoryCacheKey = pressedPosterMemoryKey(releaseId),
                 )
             } else {
                 SkeletonBox(modifier = heroModifier, shape = RectangleShape)
