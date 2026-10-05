@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,10 @@ import androidx.compose.ui.window.WindowState
 import com.aniko.player.ClipToOwnerWindowCorners
 import com.aniko.player.isPlayerTestMode
 import com.aniko.player.trackScreenBounds
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.WindowEvent
 
 /**
  * Desktop-actual — см. KDoc [PlayerOverlayHost] (commonMain) за архитектурным обоснованием.
@@ -32,6 +37,18 @@ import com.aniko.player.trackScreenBounds
  *
  * Пока первых баунд ещё нет (`bounds == null`, до первого layout-прохода) — окно не создаётся
  * вовсе, лучше короткая пустота на старте экрана, чем окно с бессмысленными нулевыми координатами.
+ *
+ * **Порядок окон плеера (живая находка 2026-10-05).** macOS выстраивает окна одного NSWindow
+ * level (оба наши окна `alwaysOnTop`) в порядке их создания: кто создан позже — тот выше. Оверлей
+ * создаётся сразу после первого измерения баунд, а видео-окно (`EmbedPlayer.desktop.kt`) — только
+ * после асинхронной инициализации VLCJ (~секунда), поэтому видео-окно стабильно вставало ВЫШЕ
+ * оверлея: контролы оказывались под видео — невидимы, а тапы/клавиши уходили в видео-окно,
+ * которое их игнорирует (симптом «пустого overlay-окна»; флаки-зависимость — от того, в каком
+ * порядке пересоздавались окна при смене серии/повторе, баг раньше маскировался под проблему
+ * Skia-поверхности из KDoc ниже). `toFront()` на изменение границ этого не ловил — границы не
+ * менялись. Поэтому дополнительно досылаем `toFront()` на `WINDOW_OPENED` ЛЮБОГО другого окна
+ * приложения: открытие видео-окна гарантированно поднимает оверлей обратно над ним, независимо
+ * от порядка создания окон.
  *
  * **Тестовый режим ([isPlayerTestMode]).** `EmbedPlayerView` там не создаёт видео-окно, поэтому
  * перекрывать нечего — [content] рисуется прямо в главном окне, как на Android/iOS. Без этого
@@ -108,13 +125,32 @@ actual fun PlayerOverlayHost(
         // клавиатуру после клика по оверлею: если да, следующий шаг — `onPreviewKeyEvent` здесь,
         // перекидывающий события туда же, куда шлёт главное окно.
         focusable = true,
-        // Должно быть выше видео-окна (`EmbedPlayer.desktop.kt`) — оба `alwaysOnTop`, порядок
-        // между двумя такими окнами не гарантирован одним этим флагом, поэтому досылаем `toFront()`
-        // на каждое изменение границ (видео-окно пересоздаёт/двигает себя в ответ на тот же сигнал).
+        // Должно быть выше видео-окна (`EmbedPlayer.desktop.kt`) — оба `alwaysOnTop`. Порядок
+        // окон одного NSWindow level = порядок их создания (см. KDoc файла за живым разбором),
+        // видео-окно создаётся позже оверлея и потому встаёт выше — `toFront()` ниже (на изменение
+        // границ и на открытие других окон) возвращает оверлей наверх.
         alwaysOnTop = true,
         onPreviewKeyEvent = onKeyEvent,
     ) {
         LaunchedEffect(currentBounds) { window.toFront() }
+        // Открытие ЛЮБОГО другого окна приложения (прежде всего видео-окна VLCJ, создание
+        // которого асинхронно и потому всегда позже оверлея) поднимает оверлей обратно над ним —
+        // иначе контролы оказываются под видео-окном: невидимы, ввод уходит в него (см. KDoc
+        // файла). Слушатель глобальной шины AWT вместо подписки на события самого окна:
+        // видео-окно живёт в `:shared:player`, у `composeApp` нет к нему доступа, а шина AWT
+        // видит окна всего приложения. Собственное `WINDOW_OPENED` оверлея игнорируем — окно уже
+        // открыто к моменту композиции этого содержимого, лишний `toFront` не нужен.
+        DisposableEffect(window) {
+            val toolkit = Toolkit.getDefaultToolkit()
+            val listener =
+                AWTEventListener { event ->
+                    if (event is WindowEvent && event.id == WindowEvent.WINDOW_OPENED && event.window !== window) {
+                        window.toFront()
+                    }
+                }
+            toolkit.addAWTEventListener(listener, AWTEvent.WINDOW_EVENT_MASK)
+            onDispose { toolkit.removeAWTEventListener(listener) }
+        }
         // Как и видео-окно — по скруглённому силуэту главного окна (см. `ClipToOwnerWindowCorners`).
         ClipToOwnerWindowCorners(window)
         Box(modifier = Modifier.fillMaxSize(), content = content)

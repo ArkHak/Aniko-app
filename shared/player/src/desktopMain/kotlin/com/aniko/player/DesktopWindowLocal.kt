@@ -6,6 +6,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -86,8 +87,20 @@ private class BoundsTracker {
 
     fun publish(onBoundsChanged: (Rect?) -> Unit) {
         val c = coordinates
-        onBoundsChanged(
-            if (c != null && c.isAttached) Rect(c.positionOnScreen(), c.size.toSize()) else null,
-        )
+        if (c == null || !c.isAttached) {
+            onBoundsChanged(null)
+            return
+        }
+        val origin = c.positionOnScreen()
+        val size = c.size.toSize()
+        // NaN — штатный «unspecified»-сентинел Offset/Size, и macOS его реально отдаёт из
+        // positionOnScreen() в моменты не до конца реализованного peer / смены конфигурации
+        // дисплеев (живой кейс 2026-10-05: публикация таких баунд роняла позиционирование
+        // Compose-окна с IllegalArgumentException «Cannot round NaN value», после которого
+        // окно плеера оставалось на экране «замороженным» — мёртвая композиция, пустое AX-дерево,
+        // сплошной прямоугольник поверх видео). Пропускаем кадр — потребители держат последние
+        // валидные баунды, окно просто не двигается этим тиком.
+        if (!origin.isSpecified || !size.isSpecified) return
+        onBoundsChanged(Rect(origin, size))
     }
 }
