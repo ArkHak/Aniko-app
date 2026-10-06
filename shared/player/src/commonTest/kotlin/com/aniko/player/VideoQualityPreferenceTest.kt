@@ -65,11 +65,20 @@ class VideoQualityPreferenceTest {
     // ---- measuredQualityLabel ----
 
     @Test
-    fun measured_mapsFrameHeightToClosestMenuItem() {
+    fun measured_mapsFrameHeightToConfidentMenuItem() {
         val menu = listOf("360p", "480p", "720p")
         assertEquals("720p", EmbedVideoState(availableQualities = menu, videoHeightPx = 720).measuredQualityLabel())
         assertEquals("480p", EmbedVideoState(availableQualities = menu, videoHeightPx = 478).measuredQualityLabel())
         assertEquals("360p", EmbedVideoState(availableQualities = menu, videoHeightPx = 360).measuredQualityLabel())
+    }
+
+    @Test
+    fun measured_frameBetweenTiers_isNull() {
+        // Kodik, старый тайтл (живой лог Android 2026-10-06): «720p» и «480p» меню — один файл
+        // 1008×570, «360p» — 754×426; «ближайшая» подпись показывала «480p» при любом качестве.
+        val menu = listOf("360p", "480p", "720p")
+        assertNull(EmbedVideoState(availableQualities = menu, videoHeightPx = 570).measuredQualityLabel())
+        assertNull(EmbedVideoState(availableQualities = menu, videoHeightPx = 426).measuredQualityLabel())
     }
 
     @Test
@@ -135,6 +144,25 @@ class VideoQualityPreferenceTest {
         // Живой лог iOS: до первого кадра меню уже «720p» — это ещё не подтверждение.
         assertNull(applier.onState(bridgeState(current = "720p", frameHeight = null)))
         assertEquals("720p", applier.onState(bridgeState(current = "720p", frameHeight = 360)))
+    }
+
+    @Test
+    fun applier_ambiguousFrame_trustsMatchingHostLabel() {
+        val applier = applier(720)
+        // Кадр 570 не различает ярусы 720/480 (у Kodik это один файл) — подпись хоста «720p»
+        // принимается как подтверждение, лишних кликов и ретраев нет.
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = 570)))
+        clockMs += 60_000
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = 570)))
+    }
+
+    @Test
+    fun applier_ambiguousFrame_clicksWhenHostLabelDiffers() {
+        val applier = applier(720)
+        assertEquals("720p", applier.onState(bridgeState(current = "480p", frameHeight = 570)))
+        clockMs += 6_000
+        // После клика хост подтвердил ярус подписью — кадр тот же (570), считаем применённым.
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = 570)))
     }
 
     @Test
