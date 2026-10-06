@@ -45,7 +45,7 @@ internal object EmbedVideoCommand {
 /**
  * Разбирает сообщение JS → Kotlin вида
  * `v1|<найдено 0/1>|<играет 0/1>|<позиция мс>|<длительность мс или `-`>|<скорость>`, затем
- * опционально `|<качества csv>|<текущее>|<буферизация 0/1>|<реклама 0/1>`.
+ * опционально `|<качества csv>|<текущее>|<буферизация 0/1>|<реклама 0/1>|<высота кадра px или 0>`.
  *
  * `-` в поле длительности — это `duration = NaN` до события `loadedmetadata`
  * (подтверждено спайком: сразу после загрузки страницы `duration=NaN`, `readyState=0`).
@@ -73,6 +73,7 @@ internal fun parseEmbedVideoState(raw: String): EmbedVideoState? {
         currentQuality = parts.getOrNull(EMBED_BRIDGE_CURRENT_QUALITY_FIELD)?.trim()?.takeIf { it.isNotEmpty() },
         isBuffering = parts.getOrNull(EMBED_BRIDGE_BUFFERING_FIELD) == "1",
         isAdPlaying = parts.getOrNull(EMBED_BRIDGE_AD_FIELD) == "1",
+        videoHeightPx = parts.getOrNull(EMBED_BRIDGE_VIDEO_HEIGHT_FIELD)?.toIntOrNull()?.takeIf { it > 0 },
     )
 }
 
@@ -89,6 +90,9 @@ private const val EMBED_BRIDGE_BUFFERING_FIELD = 8
 
 /** Индекс опционального поля «хост показывает рекламу» (`1`/`0`) в payload моста. */
 private const val EMBED_BRIDGE_AD_FIELD = 9
+
+/** Индекс опционального поля «номинальная высота кадра» (px, `0` — неизвестна) в payload моста. */
+private const val EMBED_BRIDGE_VIDEO_HEIGHT_FIELD = 10
 
 /**
  * Маркер отладочного сообщения моста — второе поле payload, сразу после [EMBED_BRIDGE_PROTOCOL].
@@ -559,13 +563,23 @@ internal fun embedBridgeScript(): String =
         return null;
       }
 
+      // Real quality of the frame that is playing NOW (live bug 2026-10-06: the host menu said 720p
+      // while the picture was lower). Nominal height, not raw videoHeight: a widescreen 720p stream
+      // is 1280x544, so the width (16:9) is taken into account too. 0 = no frame yet.
+      function nominalVideoHeight(v) {
+        var w = v.videoWidth || 0;
+        var h = v.videoHeight || 0;
+        if (!w || !h) { return 0; }
+        return Math.max(h, Math.round(w * 9 / 16));
+      }
+
       function send(force) {
         var payload;
         var qualities = collectQualities().join(',');
         var current = currentQualityLabel();
         var ad = isAdActive() ? '1' : '0';
         if (!video) {
-          payload = V + '|0|0|0|-|1|' + qualities + '|' + current + '|0|' + ad;
+          payload = V + '|0|0|0|-|1|' + qualities + '|' + current + '|0|' + ad + '|0';
         } else {
           var d = video.duration;
           var dur = (typeof d === 'number' && isFinite(d) && d > 0) ? Math.round(d * 1000) : '-';
@@ -575,7 +589,7 @@ internal fun embedBridgeScript(): String =
           // HAVE_FUTURE_DATA = 3: below it a playing video is stalled waiting for data.
           var buffering = (!video.paused && !video.ended && video.readyState < 3) ? '1' : '0';
           payload = V + '|1|' + playing + '|' + t + '|' + dur + '|' + r + '|' + qualities + '|' + current + '|' +
-                    buffering + '|' + ad;
+                    buffering + '|' + ad + '|' + nominalVideoHeight(video);
         }
         if (!force && payload === lastPayload) { return; }
         lastPayload = payload;
@@ -583,7 +597,7 @@ internal fun embedBridgeScript(): String =
       }
 
       var EVENTS = ['play', 'playing', 'pause', 'ended', 'timeupdate', 'loadedmetadata',
-                    'durationchange', 'ratechange', 'seeked', 'emptied', 'loadstart', 'canplay',
+                    'durationchange', 'ratechange', 'seeked', 'emptied', 'loadstart', 'canplay', 'resize',
                     'waiting', 'stalled', 'seeking'];
 
       // Quality-switch state guard (Part B, default-video-quality). The host (Kodik/flowplayer)

@@ -290,6 +290,9 @@ fun PlayerOverlay(
                     onBack = onBack,
                     onCollapseFullscreen = onCollapseFullscreen,
                     bridgeActive = bridgeActive,
+                    // Во время рекламы хоста — только «назад»: кнопки справа ложились на элементы
+                    // рекламного блока Kodik (закрыть/пропустить/перейти).
+                    showActions = !state.isAdPlaying,
                     onOpenEpisodesPicker = {
                         interactionTick++
                         onOpenEpisodesPicker()
@@ -369,6 +372,7 @@ private fun PlayerTopBar(
     onBack: () -> Unit,
     onCollapseFullscreen: () -> Unit,
     bridgeActive: Boolean,
+    showActions: Boolean,
     onOpenEpisodesPicker: () -> Unit,
     onEnterPictureInPicture: (() -> Unit)?,
     onInteraction: () -> Unit,
@@ -401,6 +405,7 @@ private fun PlayerTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = dimens.spaceXs),
         )
+        if (!showActions) return@Row
         // Шторка со списком серий — общая с compact-режимом ([EpisodesSheetOverlay] в
         // [PlayerScreen]); сам оверлей только сообщает о тапе. Порядок кнопок: список серий
         // ближе к центру, PiP — на самом краю.

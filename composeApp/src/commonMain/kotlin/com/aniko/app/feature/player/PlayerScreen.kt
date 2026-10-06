@@ -44,6 +44,7 @@ import com.aniko.player.PlaybackEngineProblem
 import com.aniko.player.PlaybackSource
 import com.aniko.player.isEpisodeFinished
 import com.aniko.player.isNearEnd
+import com.aniko.player.measuredQualityLabel
 import com.aniko.player.rememberEmbedVideoController
 import com.aniko.player.secondsToEpisodeEnd
 import com.aniko.ui.component.AnixEmptyState
@@ -81,7 +82,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * ветвления (см. KDoc [CompactPlayerChrome] про то, почему второй call site оборвал бы
  * воспроизведение при переключении). `LockLandscapeOrientationEffect()` вызывается, пока
  * `isFullscreen == true` (см. комментарий у вызова ниже) — принудительно поворачивает устройство
- * в альбомную ориентацию на Android, на iOS остаётся честным CUT (см. KDoc самой функции).
+ * в альбомную ориентацию на Android и iOS (см. KDoc самой функции).
  *
  * **Многошаговый системный back (player-triple-design, §2.2).** При открытом пикере (озвучки
  * или шторки серий) back закрывает его; при `isFullscreen && videoState.isVideoFound` — сворачивает
@@ -246,15 +247,18 @@ fun PlayerScreen(
                     // выбрал: переключение могло не состояться, и тогда контроллер откатился —
                     // чип обязан показать откат, а не залипнуть на неудавшемся выборе (раньше
                     // `manualQuality` перебивал контроллер и на Desktop — чип врал после сбоя).
-                    // URL-фолбэк (`currentEmbedQuality`) — только для хост-скрейпинга: на Desktop
-                    // он подставлял бы декоративный сегмент URL вместо реального качества потока.
+                    // Android/iOS: первым — качество РЕАЛЬНОГО кадра (`measuredQualityLabel`, размер
+                    // `<video>`), а не подпись меню хоста: живой баг 2026-10-06 — на табе «720p», а
+                    // картинка ниже (подпись меню менялась, поток — нет). Прежний фолбэк «сегмент
+                    // URL, иначе 720p» убран: у Kodik сегмент декоративен, и чип врал всегда, когда
+                    // хост молчал. Пока кадра нет — оптимистичный выбор/подпись хоста, иначе чипа нет.
                     val currentQuality =
                         if (qualityDrivenByController) {
                             videoState.switchingQualityTo ?: videoState.currentQuality
                         } else {
-                            manualQuality
+                            videoState.measuredQualityLabel()
+                                ?: manualQuality
                                 ?: videoState.currentQuality
-                                ?: currentEmbedQuality(source.url)
                         }
                     var showQualityPicker by remember { mutableStateOf(false) }
                     // Скорость — одним табом (как качество, P16 2026-09-10).
@@ -344,9 +348,18 @@ fun PlayerScreen(
                         // P17.T1 — таймкоды опенинга/эндинга (AniSkip). С начала эндинга серия
                         // считается досмотренной и показывается «Следующая серия», как на титрах у
                         // Netflix; без таймкодов — прежний порог в 20 с до конца файла.
+                        //
+                        // Отметка «просмотрено» ставится РОВНО тогда, когда появляется карточка
+                        // «Следующая серия» (одно условие `nearEnd`), — решение пользователя 2026-10-06.
+                        // Anixart отмечает серию сразу при открытии (`SwiftPlayerPresenter.onEpisode` →
+                        // `episode/watch`), у нас — только при досмотре до эндинга. Во время рекламы
+                        // хоста позиция/длительность могут относиться к рекламному ролику (короткий
+                        // ролик «у конца» отмечал бы серию и включал следующую) — реклама гасит условие.
+                        val adPlaying = videoState.isAdPlaying
                         val endingStarted =
-                            isEndingStarted(state.skipSegments, videoState.currentTimeMs, videoState.durationMs)
-                        val nearEnd = videoState.isNearEnd() || endingStarted
+                            !adPlaying &&
+                                isEndingStarted(state.skipSegments, videoState.currentTimeMs, videoState.durationMs)
+                        val nearEnd = !adPlaying && (videoState.isNearEnd() || endingStarted)
                         LaunchedEffect(nearEnd) {
                             if (nearEnd) viewModel.markWatchedIfNeeded()
                         }
@@ -376,10 +389,14 @@ fun PlayerScreen(
                                 null
                             }
                         // Кнопка «Пропустить»: на эндинге при активной «Следующей серии» не нужна —
-                        // карточка сама предлагает перейти дальше.
+                        // карточка сама предлагает перейти дальше. Во время рекламы хоста — тоже нет:
+                        // основное видео стоит на 0, то есть «внутри опенинга», и наша кнопка ложилась
+                        // ровно на «Пропустить рекламу» Kodik (тот же правый нижний угол кадра) —
+                        // живой баг 2026-10-06 «кнопки пропуска рекламы под другими кнопками».
                         val activeSkip =
                             activeSkipSegment(state.skipSegments, videoState.currentTimeMs, videoState.durationMs)
                                 ?.takeUnless { it.kind == SkipSegmentKind.ENDING && upNext != null }
+                                ?.takeUnless { adPlaying }
                         val skipActive: () -> Unit = { activeSkip?.let { controller.seekTo(it.endMs) } }
                         // Автопропуск опенинга (настройка) — один раз на сегмент: если пользователь
                         // сам перемотал обратно в опенинг, второй раз не выбрасываем.
@@ -831,7 +848,10 @@ fun PlayerScreen(
                                     LaunchedEffect(playbackRunning) {
                                         if (playbackRunning) resumeNoticeStarted = true
                                     }
-                                    if (resumeNoticeMs != null && !pipActive && resumeNoticeStarted) {
+                                    // Не поверх рекламы хоста (mid-roll): плашка внизу кадра перекрывала её кнопки.
+                                    val resumeNoticeVisible =
+                                        resumeNoticeStarted && !pipActive && !videoState.isAdPlaying
+                                    if (resumeNoticeMs != null && resumeNoticeVisible) {
                                         LaunchedEffect(resumeNoticeMs) {
                                             delay(RESUME_NOTICE_MS)
                                             viewModel.onResumeNoticeDismiss()

@@ -62,6 +62,16 @@ class EmbedVideoBridgeTest {
     }
 
     @Test
+    fun parseState_frameHeight_parsedAndZeroMeansUnknown() {
+        val withFrame = parseEmbedVideoState("v1|1|1|0|1440000|1|720p,480p,360p|720p|0|0|360")
+        assertEquals(360, withFrame?.videoHeightPx)
+        assertEquals("720p", withFrame?.currentQuality)
+        assertNull(parseEmbedVideoState("v1|1|1|0|1440000|1|720p|720p|0|0|0")?.videoHeightPx)
+        // Старый формат без поля — тоже «неизвестно».
+        assertNull(parseEmbedVideoState("v1|1|1|0|1440000|1")?.videoHeightPx)
+    }
+
+    @Test
     fun parseState_garbageIsIgnored() {
         assertNull(parseEmbedVideoState(""))
         assertNull(parseEmbedVideoState("v1|1|1"))

@@ -62,70 +62,148 @@ class VideoQualityPreferenceTest {
         assertEquals(PREFERRED_QUALITY_HEIGHTS.sortedDescending(), PREFERRED_QUALITY_HEIGHTS)
     }
 
+    // ---- measuredQualityLabel ----
+
+    @Test
+    fun measured_mapsFrameHeightToClosestMenuItem() {
+        val menu = listOf("360p", "480p", "720p")
+        assertEquals("720p", EmbedVideoState(availableQualities = menu, videoHeightPx = 720).measuredQualityLabel())
+        assertEquals("480p", EmbedVideoState(availableQualities = menu, videoHeightPx = 478).measuredQualityLabel())
+        assertEquals("360p", EmbedVideoState(availableQualities = menu, videoHeightPx = 360).measuredQualityLabel())
+    }
+
+    @Test
+    fun measured_withoutMenu_usesStandardHeights() {
+        assertEquals("480p", EmbedVideoState(videoHeightPx = 480).measuredQualityLabel())
+    }
+
+    @Test
+    fun measured_noFrame_isNull() {
+        assertNull(EmbedVideoState(availableQualities = listOf("720p")).measuredQualityLabel())
+    }
+
     // ---- PreferredQualityApplier ----
+
+    private var clockMs = 0L
+
+    private fun applier(preferred: Int?) = PreferredQualityApplier { clockMs }.apply { setPreferred(preferred) }
 
     private fun bridgeState(
         found: Boolean = true,
         qualities: List<String> = listOf("360p", "480p", "720p"),
         current: String? = "720p",
-    ) = EmbedVideoState(isVideoFound = found, availableQualities = qualities, currentQuality = current)
+        frameHeight: Int? = null,
+        ad: Boolean = false,
+        durationMs: Long? = 1_440_000L,
+    ) = EmbedVideoState(
+        isVideoFound = found,
+        availableQualities = qualities,
+        currentQuality = current,
+        videoHeightPx = frameHeight,
+        isAdPlaying = ad,
+        durationMs = durationMs,
+    )
 
     @Test
     fun applier_switchesOnceWhenVideoFoundAndMenuKnown() {
-        val applier = PreferredQualityApplier().apply { setPreferred(480) }
+        val applier = applier(480)
 
-        assertEquals("480p", applier.onState(bridgeState()))
-        // Повторные сообщения моста (раз в 500 мс) не должны перебивать ручной выбор пользователя.
-        assertNull(applier.onState(bridgeState()))
-        assertNull(applier.onState(bridgeState(current = "360p")))
+        assertEquals("480p", applier.onState(bridgeState(frameHeight = 720)))
+        // Повторные сообщения моста (раз в 500 мс) до проверки ничего не шлют.
+        assertNull(applier.onState(bridgeState(frameHeight = 720)))
+        clockMs += 6_000
+        // Кадр встал на цель — применено, дальше молчим.
+        assertNull(applier.onState(bridgeState(current = "480p", frameHeight = 480)))
+        clockMs += 60_000
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = 720)))
     }
 
     @Test
-    fun applier_waitsForVideoAndQualityMenu() {
-        val applier = PreferredQualityApplier().apply { setPreferred(480) }
+    fun applier_hostLabelLies_retriesUntilFrameMatches() {
+        val applier = applier(720)
+        // Подпись меню хоста «720p», а реальный кадр — 480: живой баг 2026-10-06.
+        assertEquals("720p", applier.onState(bridgeState(current = "720p", frameHeight = 480)))
+        clockMs += 6_000
+        assertEquals("720p", applier.onState(bridgeState(current = "720p", frameHeight = 480)))
+        clockMs += 6_000
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = 720)))
+    }
+
+    @Test
+    fun applier_noFrameYet_doesNotTrustHostLabel() {
+        val applier = applier(720)
+        // Живой лог iOS: до первого кадра меню уже «720p» — это ещё не подтверждение.
+        assertNull(applier.onState(bridgeState(current = "720p", frameHeight = null)))
+        assertEquals("720p", applier.onState(bridgeState(current = "720p", frameHeight = 360)))
+    }
+
+    @Test
+    fun applier_givesUpAfterMaxAttempts() {
+        val applier = applier(720)
+        repeat(3) {
+            assertEquals("720p", applier.onState(bridgeState(frameHeight = 480)))
+            clockMs += 6_000
+        }
+        assertNull(applier.onState(bridgeState(frameHeight = 480)))
+        clockMs += 6_000
+        assertNull(applier.onState(bridgeState(frameHeight = 480)))
+    }
+
+    @Test
+    fun applier_waitsForVideoMenuMetadataAndAdEnd() {
+        val applier = applier(480)
 
         assertNull(applier.onState(bridgeState(found = false)))
         assertNull(applier.onState(bridgeState(qualities = emptyList())))
+        assertNull(applier.onState(bridgeState(durationMs = null)))
+        assertNull(applier.onState(bridgeState(ad = true)))
         // Раньше ничего не «сгорело» — как только всё готово, применяется.
-        assertEquals("480p", applier.onState(bridgeState()))
+        assertEquals("480p", applier.onState(bridgeState(frameHeight = 720)))
     }
 
     @Test
     fun applier_auto_neverSwitches() {
-        val applier = PreferredQualityApplier().apply { setPreferred(null) }
-        assertNull(applier.onState(bridgeState()))
+        assertNull(applier(null).onState(bridgeState(frameHeight = 360)))
     }
 
     @Test
     fun applier_alreadyOnPreferredQuality_doesNothing() {
-        val applier = PreferredQualityApplier().apply { setPreferred(720) }
-        assertNull(applier.onState(bridgeState(current = "720p")))
+        assertNull(applier(720).onState(bridgeState(current = "720p", frameHeight = 720)))
+    }
+
+    @Test
+    fun applier_manualSelection_stopsAutoApply() {
+        val applier = applier(720)
+        assertEquals("720p", applier.onState(bridgeState(frameHeight = 480)))
+        applier.onManualSelection()
+        clockMs += 6_000
+        assertNull(applier.onState(bridgeState(current = "360p", frameHeight = 360)))
     }
 
     @Test
     fun applier_resetOnNewSource_appliesAgain() {
-        val applier = PreferredQualityApplier().apply { setPreferred(480) }
-        assertEquals("480p", applier.onState(bridgeState()))
+        val applier = applier(480)
+        assertEquals("480p", applier.onState(bridgeState(frameHeight = 720)))
 
         applier.reset()
 
-        assertEquals("480p", applier.onState(bridgeState()))
+        assertEquals("480p", applier.onState(bridgeState(frameHeight = 720)))
     }
 
     @Test
-    fun applier_preferenceChangedMidEpisode_doesNotReapply() {
-        val applier = PreferredQualityApplier().apply { setPreferred(480) }
-        assertEquals("480p", applier.onState(bridgeState()))
+    fun applier_preferenceChangedMidEpisode_keepsOriginalTarget() {
+        val applier = applier(480)
+        assertEquals("480p", applier.onState(bridgeState(frameHeight = 720)))
 
         applier.setPreferred(360)
+        clockMs += 6_000
 
-        // Смена настройки посреди серии текущий просмотр не трогает — только следующий источник.
-        assertNull(applier.onState(bridgeState(current = "480p")))
+        // Смена настройки посреди серии цель текущего просмотра не меняет — только следующий источник.
+        assertNull(applier.onState(bridgeState(current = "480p", frameHeight = 480)))
     }
 
     @Test
     fun applier_picksClosestWhenPreferredMissingInMenu() {
-        val applier = PreferredQualityApplier().apply { setPreferred(1080) }
-        assertEquals("720p", applier.onState(bridgeState(current = "480p")))
+        assertEquals("720p", applier(1080).onState(bridgeState(current = "480p", frameHeight = 480)))
     }
 }

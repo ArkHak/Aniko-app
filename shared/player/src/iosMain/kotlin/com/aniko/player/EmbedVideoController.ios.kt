@@ -119,7 +119,13 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun setPlaybackRate(rate: Float) = send(EmbedVideoCommand.rate(rate))
 
-    actual fun setQuality(quality: String) = send(EmbedVideoCommand.quality(quality))
+    /** Ручной выбор в плеере: действует на текущую серию и снимает автоприменение настройки. */
+    actual fun setQuality(quality: String) {
+        qualityApplier.onManualSelection()
+        send(EmbedVideoCommand.quality(quality))
+    }
+
+    private fun applyPreferredQuality(quality: String) = send(EmbedVideoCommand.quality(quality))
 
     private fun onBridgeMessage(
         origin: String?,
@@ -144,9 +150,10 @@ actual class EmbedVideoController actual constructor() {
         }
         if (usableFrame) {
             stateFlow.value = parsed
-            // Видео найдено и меню качеств известно — единственный момент, когда клик по пункту меню
-            // хоста имеет смысл; применяется один раз на источник (см. PreferredQualityApplier).
-            if (parsed.isVideoFound) qualityApplier.onState(parsed)?.let(::setQuality)
+            // Видео найдено, меню качеств известно, рекламы нет — клик по пункту меню хоста имеет
+            // смысл; результат сверяется с реальным кадром и при надобности повторяется (см.
+            // PreferredQualityApplier).
+            if (parsed.isVideoFound) qualityApplier.onState(parsed)?.let(::applyPreferredQuality)
         }
     }
 

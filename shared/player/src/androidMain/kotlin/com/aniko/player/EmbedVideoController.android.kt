@@ -135,7 +135,13 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun setPlaybackRate(rate: Float) = send(EmbedVideoCommand.rate(rate))
 
-    actual fun setQuality(quality: String) = send(EmbedVideoCommand.quality(quality))
+    /** Ручной выбор в плеере: действует на текущую серию и снимает автоприменение настройки. */
+    actual fun setQuality(quality: String) {
+        qualityApplier.onManualSelection()
+        send(EmbedVideoCommand.quality(quality))
+    }
+
+    private fun applyPreferredQuality(quality: String) = send(EmbedVideoCommand.quality(quality))
 
     // detekt здесь ошибочно считает код после guard-условия недостижимым — судя по всему, не может
     // разрешить тип `EmbedOriginFilter.accepts` (internal-класс из commonMain) при анализе
@@ -161,9 +167,10 @@ actual class EmbedVideoController actual constructor() {
         } else if (parsed.isVideoFound) {
             videoFrame = replyProxy
             stateFlow.value = parsed
-            // Видео найдено и меню качеств известно — единственный момент, когда клик по пункту меню
-            // хоста имеет смысл; применяется один раз на источник (см. PreferredQualityApplier).
-            qualityApplier.onState(parsed)?.let(::setQuality)
+            // Видео найдено, меню качеств известно, рекламы нет — клик по пункту меню хоста имеет
+            // смысл; результат сверяется с реальным кадром и при надобности повторяется (см.
+            // PreferredQualityApplier).
+            qualityApplier.onState(parsed)?.let(::applyPreferredQuality)
         } else if (videoFrame == null) {
             // Второй фрейм того же домена без видео не должен затирать состояние настоящего.
             if (candidateFrames.size < MAX_CANDIDATE_FRAMES) candidateFrames += replyProxy

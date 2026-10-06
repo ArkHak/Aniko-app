@@ -38,12 +38,6 @@ internal fun playerEmbedQualities(embedUrl: String): List<String> =
         emptyList()
     }
 
-/** Текущее качество по умолчанию: сегмент `.../720p` из embed-URL, иначе «720p». */
-internal fun currentEmbedQuality(embedUrl: String): String {
-    val match = Regex("/([0-9]{3,4}p)(?=/?\\$|\\?|/)").find(embedUrl)
-    return match?.groupValues?.get(1) ?: "720p"
-}
-
 /** Строка-опция пикера качества: лейбл + маркер текущей. */
 @Composable
 private fun QualityOptionRow(

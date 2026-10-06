@@ -19,6 +19,16 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         BackgroundSyncRegistrationKt.registerBackgroundSyncTasks()
         return true
     }
+
+    /// Пока открыт полноэкранный плеер — только landscape, иначе iOS после блокировки экрана или
+    /// возврата из фона восстанавливает портрет при «полноэкранном» плеере. Маску держит Kotlin
+    /// (`composeApp/src/iosMain/.../OrientationEntry.kt`).
+    func application(
+        _ application: UIApplication,
+        supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        UIInterfaceOrientationMask(rawValue: UInt(OrientationEntryKt.supportedInterfaceOrientations()))
+    }
 }
 
 @main

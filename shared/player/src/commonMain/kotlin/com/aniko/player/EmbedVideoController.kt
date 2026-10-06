@@ -33,6 +33,13 @@ data class EmbedVideoState(
     /** Текущее качество по данным хоста, если он его показывает. */
     val currentQuality: String? = null,
     /**
+     * Android/iOS: номинальная высота кадра, который `<video>` играет СЕЙЧАС (`max(videoHeight,
+     * videoWidth·9/16)` — широкоформатный 720p это 1280×544), `null` — кадра ещё нет. Это правда о
+     * качестве: подпись меню хоста ([currentQuality]) может говорить «720p», когда поток ниже
+     * (см. [measuredQualityLabel]).
+     */
+    val videoHeightPx: Int? = null,
+    /**
      * Desktop: цель идущей СЕЙЧАС смены качества (перезапуск потока с сохранением позиции);
      * `null` — смены нет. Пока не `null`, [currentTimeMs]/[durationMs]/[isPlaying] заморожены на
      * значениях ДО смены — UI не дёргается в 0 и позиция для «продолжить с…» не затирается.

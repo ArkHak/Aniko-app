@@ -18,10 +18,11 @@ import androidx.compose.runtime.Composable
  *   самим модулем settle-force (`SENSOR_PORTRAIT`/`SENSOR_LANDSCAPE`) как базу.
  *   `android:configChanges="orientation|..."` уже стоит на `MainActivity` в манифесте, поэтому
  *   Activity не пересоздаётся при повороте и `requestedOrientation` можно менять на лету.
- * - iOS: программная блокировка не реализована (CUT, см. `ScreenOrientation.ios.kt`) —
- *   `UISupportedInterfaceOrientations` в `Info.plist` разрешает landscape/portrait на уровне
- *   приложения, поэтому при физическом повороте устройства интерфейс сам перейдёт в landscape.
- *   Автоматический поворот по тапу без физического поворота отсутствует.
+ * - iOS: пока держится блокировка, приложение поддерживает только landscape — маску отдаёт
+ *   `AppDelegate.application(_:supportedInterfaceOrientationsFor:)` (см. `ScreenOrientation.ios.kt`),
+ *   плюс `requestGeometryUpdate` для немедленного поворота. Поэтому после блокировки экрана/фона
+ *   плеер не возвращается в портрет. Счётчик блокировок с отложенным снятием — как на Android:
+ *   смена серии из fullscreen не роняет экран в портрет.
  * - Desktop: no-op — у окна нет "ориентации" в этом смысле, а Desktop-плеер и так остаётся
  *   стабом (системный браузер, `project_reelwave_desktop_player_backlog` п.2), кнопки
  *   fullscreen там не будет вовсе.
