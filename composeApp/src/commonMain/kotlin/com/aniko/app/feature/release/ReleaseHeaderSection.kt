@@ -746,7 +746,15 @@ private fun ExpandedDrawerHeader(
             model = release.posterUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(DRAWER_COVER_HEIGHT).align(Alignment.TopCenter),
+            // Волна 2 Фазы 17 — сюда «прилетает» постер карточки, по которой открыли тайтл
+            // (scope перехода — выезд ящика, провайдит ListDetailHost).
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(DRAWER_COVER_HEIGHT)
+                    .align(Alignment.TopCenter)
+                    .sharedPosterTarget(release.id),
+            placeholderMemoryCacheKey = pressedPosterMemoryKey(release.id),
         )
         Box(
             modifier =
