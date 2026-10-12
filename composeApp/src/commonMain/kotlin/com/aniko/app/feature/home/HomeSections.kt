@@ -17,10 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.memory.MemoryCache
 import com.aniko.data.paging.PagingState
 import com.aniko.model.Release
 import com.aniko.ui.adaptive.AnixWindowSize
@@ -51,7 +46,6 @@ import com.aniko.ui.skeleton.SkeletonContainer
 import com.aniko.ui.skeleton.SkeletonLine
 import com.aniko.ui.theme.AnixThemeTokens
 import com.aniko.ui.transition.LocalPosterSection
-import com.aniko.ui.transition.sharedPosterSource
 
 /**
  * «Продолжить смотреть» (P7.T1): на Compact/Medium — вертикальный список [ProgressRow]
@@ -112,14 +106,10 @@ fun ContinueWatchingSection(
                 )
 
             windowSize == AnixWindowSize.Expanded ->
-                // P17.T4 — та же секция ключа перелёта, что и у Compact-списка ниже: тайтл
-                // может одновременно стоять в рельсах Главной.
-                CompositionLocalProvider(LocalPosterSection provides "continue") {
-                    ContinueWatchingGrid(
-                        releases = state.items.take(maxVisibleItems),
-                        onReleaseClick = onReleaseClick,
-                    )
-                }
+                ContinueWatchingGrid(
+                    releases = state.items.take(maxVisibleItems),
+                    onReleaseClick = onReleaseClick,
+                )
 
             else ->
                 Column(verticalArrangement = Arrangement.spacedBy(dimens.spaceXs)) {
@@ -211,7 +201,7 @@ private fun ContinueWatchingGridItem(
         verticalArrangement = Arrangement.spacedBy(CONTINUE_WATCHING_TEXT_GAP),
     ) {
         ContinueWatchingFrame(
-            release = release,
+            posterUrl = release.posterUrl,
             progress = progress,
             accessibleLabel = accessibleLabel,
             onClick = onClick,
@@ -232,28 +222,22 @@ private fun ContinueWatchingGridItem(
 }
 
 /** Кадр ячейки [ContinueWatchingGridItem] (постер + полоса прогресса) — вынесено отдельной
- *  функцией (detekt `LongMethod`). Кадр — источник перелёта постера в детали (P17.T4), как
- *  [ProgressRow] на Compact: [sharedPosterSource] до `clip`, чтобы в оверлее перехода постер
- *  летел уже скруглённым. */
+ *  функцией (detekt `LongMethod`). */
 @Composable
 private fun ContinueWatchingFrame(
-    release: Release,
+    posterUrl: String?,
     progress: Float,
     accessibleLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val posterUrl = release.posterUrl
     val shape = RoundedCornerShape(CONTINUE_WATCHING_FRAME_RADIUS)
-    // Ключ загруженной картинки — обложке деталей для первых кадров перелёта (как в AnixPoster).
-    var memoryCacheKey by remember(posterUrl) { mutableStateOf<MemoryCache.Key?>(null) }
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(CONTINUE_WATCHING_FRAME_HEIGHT)
-                .sharedPosterSource(release.id, posterUrl, memoryCacheKey)
                 .clip(shape)
                 .clickable(onClick = onClick)
                 .clearAndSetSemantics { contentDescription = accessibleLabel },
@@ -263,7 +247,6 @@ private fun ContinueWatchingFrame(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
-            onMemoryCacheKey = { memoryCacheKey = it },
         )
         ProgressTrack(progress = progress, modifier = Modifier.align(Alignment.BottomCenter))
     }

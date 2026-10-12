@@ -18,9 +18,8 @@ import coil3.memory.MemoryCache
  *
  * Инфраструктура без жёстких зависимостей от навигации: [LocalSharedTransitionScope] даёт корень
  * (`SharedTransitionLayout` вокруг `NavHost`), [LocalPosterVisibilityScope] — анимационный scope
- * маршрута, внутри которого нарисован постер (на Desktop-ящике деталей scope подменяет
- * `ListDetailHost` — переходом служит выезд ящика). Вне них оба модификатора — no-op (галерея
- * компонентов, превью, тесты).
+ * маршрута, внутри которого нарисован постер. Вне них оба модификатора — no-op (галерея
+ * компонентов, превью, тесты, Desktop-шторка без NavHost-перехода).
  *
  * **Ключ = секция + id тайтла.** Один тайтл может одновременно стоять в двух рельсах Главной;
  * одинаковые ключи у двух источников дали бы перелёт не из той карточки. Секцию задаёт
@@ -36,26 +35,6 @@ val LocalPosterVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { 
 
 /** Секция экрана, в которой нарисован постер-источник (см. KDoc файла). */
 val LocalPosterSection = compositionLocalOf { DEFAULT_SECTION }
-
-/**
- * id тайтла, чей постер-источник сейчас «улетает» в цель вне NavHost-перехода — Desktop-ящик
- * деталей на Expanded (волна 2 Фазы 17, `ListDetailHost`). Список при открытии ящика не покидает
- * композицию, поэтому на время полётов (открытие и закрытие) источник перепривязывается к
- * [LocalPosterCoveredScope]: bounds-анимация общего элемента ведётся ПРИХОДЯЩЕЙ стороной матча, и
- * на открытии ею была шапка ящика (её переход бежит весь слайд), а на закрытии — сама
- * карточка-источник, чей covered-переход без перепривязки остался бы settled. В покое открытого
- * ящика источник НЕ перепривязан и рисуется на месте карточки — иначе карточка-источник остаётся
- * пустой всё время, пока открыт ящик (settled-матч рисует элемент только в позиции цели).
- */
-val LocalPosterCoveredId = compositionLocalOf<Int?> { null }
-
-/**
- * Scope «уходящей» стороны для накрытого постера-источника (см. [LocalPosterCoveredId]):
- * переход с `targetState = PostExit`, пока ящик открыт, и `Visible` при его закрытии. Переход несёт
- * keep-alive анимируемое значение длительностью анимации ящика (см. `ListDetailHost`): без бегущей
- * анимации он «защёлкнулся» бы за один кадр, и обратный перелёт снапился бы мгновенно.
- */
-val LocalPosterCoveredScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /** Последний нажатый постер тайтла: секция-источник, картинка и её ключ в памяти Coil. */
 private data class PressedPoster(
@@ -81,15 +60,12 @@ fun Modifier.sharedPosterSource(
     memoryCacheKey: MemoryCache.Key? = null,
 ): Modifier {
     val section = LocalPosterSection.current
-    val covered = LocalPosterCoveredId.current == releaseId
-    val visibilityScope =
-        if (covered) LocalPosterCoveredScope.current else LocalPosterVisibilityScope.current
     return pointerInput(releaseId, section, url, memoryCacheKey) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             lastPressed[releaseId] = PressedPoster(section, url, memoryCacheKey)
         }
-    }.sharedPoster(key = posterKey(section, releaseId), visibilityScope = visibilityScope)
+    }.sharedPoster(key = posterKey(section, releaseId))
 }
 
 /** Обложка экрана тайтла — цель перелёта. */
@@ -107,11 +83,9 @@ fun pressedPosterUrl(releaseId: Int): String? = lastPressed[releaseId]?.url
 fun pressedPosterMemoryKey(releaseId: Int): MemoryCache.Key? = lastPressed[releaseId]?.memoryCacheKey
 
 @Composable
-private fun Modifier.sharedPoster(
-    key: String,
-    visibilityScope: AnimatedVisibilityScope? = LocalPosterVisibilityScope.current,
-): Modifier {
+private fun Modifier.sharedPoster(key: String): Modifier {
     val transitionScope = LocalSharedTransitionScope.current
+    val visibilityScope = LocalPosterVisibilityScope.current
     return if (transitionScope == null || visibilityScope == null) {
         this
     } else {
