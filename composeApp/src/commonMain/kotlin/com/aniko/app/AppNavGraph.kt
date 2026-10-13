@@ -70,7 +70,7 @@ internal fun AnixNavGraph(
             ) {
                 listSectionRoutes(navController, paneStack, titleNavigator)
                 titleDetailRoutes(navController, titleNavigator)
-                chromeRoutes(navController, localeStore, themeStore)
+                chromeRoutes(navController, paneStack, titleNavigator, localeStore, themeStore)
             }
         }
     }
@@ -203,11 +203,11 @@ private fun NavGraphBuilder.listSectionRoutes(
 }
 
 /**
- * Полноэкранные маршруты карточки релиза/комментариев/плеера. Сюда [TitleNavigator] ведёт на
+ * Полноэкранные маршруты карточки релиза/комментариев. Сюда [TitleNavigator] ведёт на
  * Compact и Medium всегда; на Expanded (Desktop, 2026-09-15) карточка/комментарии живут в правом
- * ящике [ListDetailHost] поверх списка (см. её KDoc), поэтому эти два маршрута там остаются
- * только для входов мимо навигатора (deep link, ссылки из chrome-экранов вроде Profile). Плеер —
- * полноэкранный маршрут на всех размерах окна.
+ * ящике [ListDetailHost] поверх списка (см. её KDoc) — с 2026-10-13 ящик обслуживает и
+ * Profile/Notifications, поэтому эти маршруты на Expanded остаются только для deep link'ов.
+ * Плеер — полноэкранный маршрут на всех размерах окна.
  */
 private fun NavGraphBuilder.titleDetailRoutes(
     navController: NavHostController,
@@ -281,6 +281,8 @@ private fun NavGraphBuilder.titleDetailRoutes(
  */
 private fun NavGraphBuilder.chromeRoutes(
     navController: NavHostController,
+    paneStack: DetailPaneStack,
+    titleNavigator: TitleNavigator,
     localeStore: LocaleStore,
     themeStore: ThemeStore,
 ) {
@@ -303,30 +305,32 @@ private fun NavGraphBuilder.chromeRoutes(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        ProfileScreen(
-            onSettingsClick = { navController.navigate(AnixDestination.Settings) },
-            onNotificationsClick = { navController.navigate(AnixDestination.Notifications) },
-            // Не `titleNavigator::openTitle`: маршрут профиля не завёрнут в `ListDetailHost`, и на
-            // wide-экранах навигатор открыл бы тайтл в панели, которой здесь негде отрисоваться
-            // (см. KDoc `ProfileScreen.onReleaseClick`) — отсюда всегда полноэкранный маршрут.
-            onReleaseClick = { releaseId ->
-                navController.navigate(AnixDestination.ReleaseDetails(releaseId))
-            },
-            // Track A (точное соответствие макету): ссылка "My Lists →" в шапке профиля ведёт на
-            // тот же маршрут, что и вкладка таб-бара `Library` (см. KDoc `ProfileScreen.onOpenLists`).
-            // Переход обязан идти через `navigateToTabRoot`, а не голым `navigate()` — иначе в стеке
-            // появляется второй экземпляр Library и ломается учёт saveState/restoreState вкладок
-            // (см. KDoc `navigateToTabRoot`).
-            onOpenLists = { navController.navigateToTabRoot(AnixDestination.Library) },
-        )
+        // С 2026-10-13 профиль завёрнут в ListDetailHost, как четыре списочные вкладки: на
+        // Expanded тайтл открывается в том же правом ящике (раньше здесь был всегда
+        // полноэкранный маршрут — единственный экран с другой анимацией открытия карточки).
+        ListDetailHost(paneStack) {
+            ProfileScreen(
+                onSettingsClick = { navController.navigate(AnixDestination.Settings) },
+                onNotificationsClick = { navController.navigate(AnixDestination.Notifications) },
+                onReleaseClick = titleNavigator::openTitle,
+                // Track A (точное соответствие макету): ссылка "My Lists →" в шапке профиля ведёт
+                // на тот же маршрут, что и вкладка таб-бара `Library` (см. KDoc
+                // `ProfileScreen.onOpenLists`). Переход обязан идти через `navigateToTabRoot`, а не
+                // голым `navigate()` — иначе в стеке появляется второй экземпляр Library и ломается
+                // учёт saveState/restoreState вкладок (см. KDoc `navigateToTabRoot`).
+                onOpenLists = { navController.navigateToTabRoot(AnixDestination.Library) },
+            )
+        }
     }
     composable<AnixDestination.Notifications> {
-        NotificationsScreen(
-            onBack = { navController.popBackStack() },
-            onReleaseClick = { releaseId ->
-                navController.navigate(AnixDestination.ReleaseDetails(releaseId))
-            },
-        )
+        // Та же обёртка, что у Profile: на Expanded тайтл из уведомления открывается в ящике,
+        // а не полноэкранным маршрутом — единообразие открытия карточки на всех экранах.
+        ListDetailHost(paneStack) {
+            NotificationsScreen(
+                onBack = { navController.popBackStack() },
+                onReleaseClick = titleNavigator::openTitle,
+            )
+        }
     }
     composable<AnixDestination.Feed> {
         FeedScreen(onBack = { navController.popBackStack() })
