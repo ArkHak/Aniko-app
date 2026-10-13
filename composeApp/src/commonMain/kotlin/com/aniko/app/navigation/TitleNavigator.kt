@@ -48,26 +48,30 @@ val LocalTitleNavigator =
     }
 
 /**
- * Реализация [TitleNavigator] поверх `NavController` (Compact/Medium) + [DetailPaneStack]
- * (Expanded — ящик `ListDetailHost`, `isTwoPane` в `App.kt` true только на нём).
+ * Реализация [TitleNavigator] поверх `NavController` (Compact/Medium) + [DetailPaneStacks]
+ * (Expanded — ящик `ListDetailHost`, `isTwoPane` в `App.kt` true только на нём). Стек ящика
+ * выбирается по [currentTabKey] — открытый тайтл остаётся на своей вкладке и не следует за
+ * пользователем по меню (2026-10-13, до этого стек был один на приложение).
  *
- * `isTwoPane` — лямбда, а не готовое `Boolean`, и читается заново при каждом вызове
- * [openTitle]/[openComments]/[back] — так навигатор всегда видит АКТУАЛЬНый size class на момент
- * клика. [rememberTitleNavigator] намеренно НЕ оборачивает создание в `remember`: создавать новый
- * `AdaptiveTitleNavigator` при каждой рекомпозиции дёшево (3 поля-ссылки, без побочных эффектов),
- * зато исключает целый класс багов с протухшей замкнутой лямбдой, которые дал бы `remember` с
- * неполным списком ключей (`isTwoPane` меняется чаще, чем `navController`/`paneStack`).
+ * [isTwoPane] и [currentTabKey] — лямбды, а не готовые значения, и читаются заново при каждом
+ * вызове [openTitle]/[openComments]/[back] — так навигатор всегда видит АКТУАЛЬНЫЕ size class
+ * и вкладку на момент клика. [rememberTitleNavigator] намеренно НЕ оборачивает создание в
+ * `remember`: создавать новый `AdaptiveTitleNavigator` при каждой рекомпозиции дёшево
+ * (4 поля-ссылки, без побочных эффектов), зато исключает целый класс багов с протухшей замкнутой
+ * лямбдой, которые дал бы `remember` с неполным списком ключей (`isTwoPane` меняется чаще, чем
+ * `navController`/`paneStacks`).
  */
 @Stable
 class AdaptiveTitleNavigator(
     private val navController: NavController,
-    private val paneStack: DetailPaneStack,
+    private val paneStacks: DetailPaneStacks,
+    private val currentTabKey: () -> String,
     private val isTwoPane: () -> Boolean,
 ) : TitleNavigator {
     override fun openTitle(releaseId: Int) {
         if (releaseId <= 0) return
         if (isTwoPane()) {
-            paneStack.open(DetailPaneRoute.Details(releaseId))
+            paneStacks.forTab(currentTabKey()).open(DetailPaneRoute.Details(releaseId))
         } else {
             navController.navigate(AnixDestination.ReleaseDetails(releaseId))
         }
@@ -76,7 +80,7 @@ class AdaptiveTitleNavigator(
     override fun openComments(releaseId: Int) {
         if (releaseId <= 0) return
         if (isTwoPane()) {
-            paneStack.open(DetailPaneRoute.Comments(releaseId))
+            paneStacks.forTab(currentTabKey()).open(DetailPaneRoute.Comments(releaseId))
         } else {
             navController.navigate(AnixDestination.ReleaseComments(releaseId))
         }
@@ -114,21 +118,25 @@ class AdaptiveTitleNavigator(
     }
 
     override fun back(): Boolean {
-        if (isTwoPane() && !paneStack.isEmpty) {
-            return paneStack.pop()
+        if (isTwoPane()) {
+            val stack = paneStacks.forTab(currentTabKey())
+            if (!stack.isEmpty) {
+                return stack.pop()
+            }
         }
         return navController.popBackStack()
     }
 }
 
 /**
- * Название `remember*` — по конвенции остального проекта (см. [rememberDetailPaneStack],
+ * Название `remember*` — по конвенции остального проекта (см. [rememberDetailPaneStacks],
  * `rememberAnixWindowSize`), не потому что тут реально используется `remember` (см. KDoc
  * [AdaptiveTitleNavigator], почему нет — `isTwoPane` протухла бы).
  */
 @Composable
 fun rememberTitleNavigator(
     navController: NavController,
-    paneStack: DetailPaneStack,
+    paneStacks: DetailPaneStacks,
+    currentTabKey: () -> String,
     isTwoPane: () -> Boolean,
-): TitleNavigator = AdaptiveTitleNavigator(navController, paneStack, isTwoPane)
+): TitleNavigator = AdaptiveTitleNavigator(navController, paneStacks, currentTabKey, isTwoPane)

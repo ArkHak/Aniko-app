@@ -78,4 +78,29 @@ class DetailPaneStack(
 }
 
 @Composable
-fun rememberDetailPaneStack(): DetailPaneStack = remember { DetailPaneStack() }
+fun rememberDetailPaneStacks(): DetailPaneStacks = remember { DetailPaneStacks() }
+
+/**
+ * Стеки detail-ящика ПО ВКЛАДКАМ (2026-10-13): до этого стек был один на всё приложение, и
+ * открытый тайтл «следовал» за пользователем по меню — каждая вкладка рисовала один и тот же
+ * `top`. Теперь у каждой вкладки-хоста `ListDetailHost` свой стек (ключи — [DetailPaneTab]):
+ * ящик остаётся на своём экране и снова виден при возврате на вкладку, а на соседних вкладках
+ * не появляется.
+ */
+@Stable
+class DetailPaneStacks {
+    private val stacks = mutableMapOf<String, DetailPaneStack>()
+
+    /** Стек ящика вкладки [tabKey]; создаётся при первом обращении. */
+    fun forTab(tabKey: String): DetailPaneStack = stacks.getOrPut(tabKey) { DetailPaneStack() }
+}
+
+/** Ключи вкладок/экранов, у которых есть свой ящик деталей (`ListDetailHost`). */
+object DetailPaneTab {
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val SCHEDULE = "schedule"
+    const val LIBRARY = "library"
+    const val PROFILE = "profile"
+    const val NOTIFICATIONS = "notifications"
+}

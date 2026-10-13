@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,15 +45,15 @@ import com.aniko.app.feature.update.UpdateHost
 import com.aniko.app.navigation.AnixDestination
 import com.aniko.app.navigation.AnixSection
 import com.aniko.app.navigation.DeepLinkDispatcher
-import com.aniko.app.navigation.DetailPaneStack
-import com.aniko.app.navigation.ListDetailHost
+import com.aniko.app.navigation.DetailPaneStacks
+import com.aniko.app.navigation.DetailPaneTab
 import com.aniko.app.navigation.LocalTitleNavigator
 import com.aniko.app.navigation.PendingCatalogFilterLink
 import com.aniko.app.navigation.TitleNavigator
 import com.aniko.app.navigation.navigateToTabRoot
 import com.aniko.app.navigation.parseCatalogFilterLink
 import com.aniko.app.navigation.parseDeepLink
-import com.aniko.app.navigation.rememberDetailPaneStack
+import com.aniko.app.navigation.rememberDetailPaneStacks
 import com.aniko.app.navigation.rememberTitleNavigator
 import com.aniko.data.locale.LocaleStore
 import com.aniko.data.repository.AuthRepository
@@ -251,9 +252,10 @@ private fun AnixSection.toNavItem(strings: Strings): AdaptiveNavItem =
 /**
  * Основной каркас после логина (P5.T5 адаптивный каркас + P5.T3 list-detail).
  *
- * [com.aniko.app.navigation.DetailPaneStack] живёт здесь, на уровне каркаса (не внутри отдельных
- * экранов) — она общая для всех четырёх list-секций (Home/Search/Schedule/Library), которые все
- * оборачиваются в один и тот же [ListDetailHost]. [LocalTitleNavigator] предоставляется отсюда же:
+ * [com.aniko.app.navigation.DetailPaneStacks] живут здесь, на уровне каркаса (не внутри отдельных
+ * экранов) — по стеку на каждую вкладку-хоста `ListDetailHost` (Home/Search/Schedule/Library/
+ * Profile/Notifications), чтобы открытый тайтл оставался на своём экране (2026-10-13).
+ * [LocalTitleNavigator] предоставляется отсюда же:
  * единственная точка входа для экранов, чтобы попасть на карточку релиза/комментарии/плеер, не
  * зная, идёт ли переход через маршрут или через панель (см. KDoc `TitleNavigator`).
  */
@@ -264,7 +266,11 @@ private fun AnixAppScaffold(
     onBackHandlerReady: (() -> Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
-    val paneStack = rememberDetailPaneStack()
+    val paneStacks = rememberDetailPaneStacks()
+    // Вкладка, чей ящик деталей активен сейчас (2026-10-13, стеки per-tab — см.
+    // `DetailPaneStacks`): обновляется ниже по текущему back stack entry; на маршрутах без
+    // собственного ящика (Settings/Player/…) остаётся последняя известная вкладка.
+    var currentTabKey by remember { mutableStateOf(DetailPaneTab.HOME) }
     // Desktop-проход (2026-09-15, мокап Claude Design, desktop-артборд `showDetail`): на
     // Expanded карточка тайтла открывается правым ящиком 520dp поверх списка (см. KDoc
     // `ListDetailHost`) — pane-механика активна ТОЛЬКО там. Compact/Medium — полноэкранный
@@ -273,7 +279,13 @@ private fun AnixAppScaffold(
     // true на Medium — колонки Schedule/грид Library и т.п.); этот флаг касается только
     // развилки маршрут-vs-панель внутри `AdaptiveTitleNavigator`.
     val panesEnabled = LocalAnixWindowSize.current == AnixWindowSize.Expanded
-    val titleNavigator = rememberTitleNavigator(navController, paneStack, isTwoPane = { panesEnabled })
+    val titleNavigator =
+        rememberTitleNavigator(
+            navController,
+            paneStacks,
+            currentTabKey = { currentTabKey },
+            isTwoPane = { panesEnabled },
+        )
 
     LaunchedEffect(titleNavigator, onBackHandlerReady) {
         onBackHandlerReady(titleNavigator::back)
@@ -286,12 +298,15 @@ private fun AnixAppScaffold(
     // снова активна — срабатывает при ресайзе окна через границу Expanded (desktop-проход,
     // ящик 520dp включается/выключается на лету).
     LaunchedEffect(panesEnabled) {
-        migratePaneRoutes(navController, paneStack, isTwoPane = panesEnabled)
+        migratePaneRoutes(navController, { paneStacks.forTab(currentTabKey) }, isTwoPane = panesEnabled)
     }
 
     CollectDeepLinks(navController)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
+    // Актуализация вкладки ящика (см. currentTabKey выше): прямая запись в composition — тот же
+    // приём, что `lastRoute` в `ListDetailHost`.
+    hostTabKeyOf(backStackEntry)?.let { currentTabKey = it }
     val selectedSection =
         AnixSection.entries.find { section ->
             backStackEntry?.destination?.hierarchy?.any { it.hasRoute(section.destination::class) } == true
@@ -326,7 +341,7 @@ private fun AnixAppScaffold(
             AnixAppScaffoldContent(
                 innerPadding = innerPadding,
                 navController = navController,
-                paneStack = paneStack,
+                paneStacks = paneStacks,
                 titleNavigator = titleNavigator,
                 localeStore = localeStore,
                 themeStore = themeStore,
@@ -427,6 +442,23 @@ private const val UNREAD_BADGE_MAX = 99L
 private const val UNREAD_BADGE_LABEL = "99+"
 
 /**
+ * Ключ вкладки-ящика ([DetailPaneTab]) для маршрута [entry], или `null`, если у маршрута нет
+ * своего ящика (Settings/Player/…) — тогда активной остаётся последняя известная вкладка
+ * (см. `currentTabKey` в [AnixAppScaffold]).
+ */
+private fun hostTabKeyOf(entry: NavBackStackEntry?): String? =
+    when {
+        entry == null -> null
+        entry.destination.hasRoute(AnixDestination.Home::class) -> DetailPaneTab.HOME
+        entry.destination.hasRoute(AnixDestination.Search::class) -> DetailPaneTab.SEARCH
+        entry.destination.hasRoute(AnixDestination.Schedule::class) -> DetailPaneTab.SCHEDULE
+        entry.destination.hasRoute(AnixDestination.Library::class) -> DetailPaneTab.LIBRARY
+        entry.destination.hasRoute(AnixDestination.Profile::class) -> DetailPaneTab.PROFILE
+        entry.destination.hasRoute(AnixDestination.Notifications::class) -> DetailPaneTab.NOTIFICATIONS
+        else -> null
+    }
+
+/**
  * Тело слота `content` [AdaptiveScaffold] внутри [AnixAppScaffold] — вынесено отдельной функцией
  * (detekt `LongMethod`): считает `contentPadding` без нижней вставки под Liquid Glass bottom bar
  * и рисует [AnixNavGraph]. См. комментарии внутри про Liquid Glass/`consumeWindowInsets` —
@@ -437,7 +469,7 @@ private const val UNREAD_BADGE_LABEL = "99+"
 private fun AnixAppScaffoldContent(
     innerPadding: PaddingValues,
     navController: NavHostController,
-    paneStack: DetailPaneStack,
+    paneStacks: DetailPaneStacks,
     titleNavigator: TitleNavigator,
     localeStore: LocaleStore,
     themeStore: ThemeStore,
@@ -463,7 +495,7 @@ private fun AnixAppScaffoldContent(
         )
     AnixNavGraph(
         navController = navController,
-        paneStack = paneStack,
+        paneStacks = paneStacks,
         titleNavigator = titleNavigator,
         localeStore = localeStore,
         themeStore = themeStore,

@@ -34,6 +34,8 @@ import com.aniko.app.feature.settings.SettingsScreen
 import com.aniko.app.navigation.AnixDestination
 import com.aniko.app.navigation.DetailPaneRoute
 import com.aniko.app.navigation.DetailPaneStack
+import com.aniko.app.navigation.DetailPaneStacks
+import com.aniko.app.navigation.DetailPaneTab
 import com.aniko.app.navigation.ListDetailHost
 import com.aniko.app.navigation.TitleNavigator
 import com.aniko.app.navigation.navigateToTabRoot
@@ -53,7 +55,7 @@ import com.aniko.ui.transition.LocalSharedTransitionScope
 @Composable
 internal fun AnixNavGraph(
     navController: NavHostController,
-    paneStack: DetailPaneStack,
+    paneStacks: DetailPaneStacks,
     titleNavigator: TitleNavigator,
     localeStore: LocaleStore,
     themeStore: ThemeStore,
@@ -68,9 +70,9 @@ internal fun AnixNavGraph(
                 navController = navController,
                 startDestination = AnixDestination.Home,
             ) {
-                listSectionRoutes(navController, paneStack, titleNavigator)
+                listSectionRoutes(navController, paneStacks, titleNavigator)
                 titleDetailRoutes(navController, titleNavigator)
-                chromeRoutes(navController, paneStack, titleNavigator, localeStore, themeStore)
+                chromeRoutes(navController, paneStacks, titleNavigator, localeStore, themeStore)
             }
         }
     }
@@ -106,7 +108,7 @@ private inline fun <reified T : Any> NavGraphBuilder.posterComposable(
  */
 internal fun migratePaneRoutes(
     navController: NavHostController,
-    paneStack: DetailPaneStack,
+    currentPaneStack: () -> DetailPaneStack,
     isTwoPane: Boolean,
 ) {
     if (isTwoPane) {
@@ -114,18 +116,21 @@ internal fun migratePaneRoutes(
         when {
             entry != null && entry.destination.hasRoute(AnixDestination.ReleaseDetails::class) -> {
                 val route = entry.toRoute<AnixDestination.ReleaseDetails>()
-                paneStack.open(DetailPaneRoute.Details(route.releaseId))
+                currentPaneStack().open(DetailPaneRoute.Details(route.releaseId))
                 navController.popBackStack()
             }
             entry != null && entry.destination.hasRoute(AnixDestination.ReleaseComments::class) -> {
                 val route = entry.toRoute<AnixDestination.ReleaseComments>()
-                paneStack.open(DetailPaneRoute.Comments(route.releaseId))
+                currentPaneStack().open(DetailPaneRoute.Comments(route.releaseId))
                 navController.popBackStack()
             }
         }
     } else {
-        paneStack.entries.forEach { route -> navController.navigate(route.toDestination()) }
-        paneStack.clear()
+        // Уходим с wide на compact: мигрирует только стек ТЕКУЩЕЙ вкладки (видимой в момент
+        // ресайза); стеки остальных вкладок остаются «припаркованными» и снова видны при
+        // возврате на Expanded — то же упрощение, что и «только верхний элемент» выше.
+        currentPaneStack().entries.forEach { route -> navController.navigate(route.toDestination()) }
+        currentPaneStack().clear()
     }
 }
 
@@ -160,14 +165,14 @@ internal fun DetailPaneRoute.toDestination(): AnixDestination =
  */
 private fun NavGraphBuilder.listSectionRoutes(
     navController: NavHostController,
-    paneStack: DetailPaneStack,
+    paneStacks: DetailPaneStacks,
     titleNavigator: TitleNavigator,
 ) {
     posterComposable<AnixDestination.Home>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        ListDetailHost(paneStack) {
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.HOME)) {
             HomeScreen(
                 onReleaseClick = titleNavigator::openTitle,
                 onCatalogClick = { navController.navigateToTabRoot(AnixDestination.Search) },
@@ -186,19 +191,23 @@ private fun NavGraphBuilder.listSectionRoutes(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        ListDetailHost(paneStack) { SearchScreen(onReleaseClick = titleNavigator::openTitle) }
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.SEARCH)) {
+            SearchScreen(onReleaseClick = titleNavigator::openTitle)
+        }
     }
     posterComposable<AnixDestination.Schedule>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        ListDetailHost(paneStack) { ScheduleScreen() }
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.SCHEDULE)) { ScheduleScreen() }
     }
     posterComposable<AnixDestination.Library>(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        ListDetailHost(paneStack) { LibraryScreen(onReleaseClick = titleNavigator::openTitle) }
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.LIBRARY)) {
+            LibraryScreen(onReleaseClick = titleNavigator::openTitle)
+        }
     }
 }
 
@@ -281,7 +290,7 @@ private fun NavGraphBuilder.titleDetailRoutes(
  */
 private fun NavGraphBuilder.chromeRoutes(
     navController: NavHostController,
-    paneStack: DetailPaneStack,
+    paneStacks: DetailPaneStacks,
     titleNavigator: TitleNavigator,
     localeStore: LocaleStore,
     themeStore: ThemeStore,
@@ -308,7 +317,7 @@ private fun NavGraphBuilder.chromeRoutes(
         // С 2026-10-13 профиль завёрнут в ListDetailHost, как четыре списочные вкладки: на
         // Expanded тайтл открывается в том же правом ящике (раньше здесь был всегда
         // полноэкранный маршрут — единственный экран с другой анимацией открытия карточки).
-        ListDetailHost(paneStack) {
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.PROFILE)) {
             ProfileScreen(
                 onSettingsClick = { navController.navigate(AnixDestination.Settings) },
                 onNotificationsClick = { navController.navigate(AnixDestination.Notifications) },
@@ -325,7 +334,7 @@ private fun NavGraphBuilder.chromeRoutes(
     composable<AnixDestination.Notifications> {
         // Та же обёртка, что у Profile: на Expanded тайтл из уведомления открывается в ящике,
         // а не полноэкранным маршрутом — единообразие открытия карточки на всех экранах.
-        ListDetailHost(paneStack) {
+        ListDetailHost(paneStacks.forTab(DetailPaneTab.NOTIFICATIONS)) {
             NotificationsScreen(
                 onBack = { navController.popBackStack() },
                 onReleaseClick = titleNavigator::openTitle,
