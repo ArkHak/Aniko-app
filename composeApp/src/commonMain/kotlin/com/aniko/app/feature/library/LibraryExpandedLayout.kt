@@ -1,7 +1,6 @@
 package com.aniko.app.feature.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -281,10 +281,12 @@ private fun LibraryExpandedEmpty(
 }
 
 /**
- * Ячейка 3-колоночной сетки Expanded: row padding 12, radius 14, bg `overlay045`,
- * border `overlay07`; арт 52×52 radius 11; имя 13sp/600 Manrope; подпись прогресса
- * 11sp `textSecondary60`; gap 12. Арт/текстовый столбец вынесены в [LibraryExpandedCardArt]/
- * [LibraryExpandedCardInfo] — иначе тело превышает detekt `LongMethod`.
+ * Ячейка 3-колоночной сетки Expanded: row padding 12, radius 14, тональный контейнер
+ * `overlay045` с мягкой тенью [LIBRARY_CARD_SHADOW_ELEVATION] без рамки — единый современный
+ * стиль со строками/плитками Compact/Medium ([LibraryRowCell]/[LibraryPosterCell]); арт 52×52
+ * radius 11; имя 13sp/600 Manrope; подпись прогресса 11sp `textSecondary60`; gap 12.
+ * Арт/текстовый столбец вынесены в [LibraryExpandedCardArt]/[LibraryExpandedCardInfo] — иначе
+ * тело превышает detekt `LongMethod`.
  */
 @Composable
 private fun LibraryExpandedListCard(
@@ -304,9 +306,9 @@ private fun LibraryExpandedListCard(
     Box(
         modifier =
             modifier
+                .shadow(LIBRARY_CARD_SHADOW_ELEVATION, cardShape)
                 .clip(cardShape)
-                .background(colors.overlay045, cardShape)
-                .border(1.dp, colors.overlay07, cardShape),
+                .background(colors.overlay045, cardShape),
     ) {
         LibraryExpandedCardRow(
             release = release,

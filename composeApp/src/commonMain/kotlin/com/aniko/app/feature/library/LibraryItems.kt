@@ -214,10 +214,9 @@ private fun LibraryRowCell(
 }
 
 /**
- * Ячейка вида «Сетка постеров» (Compact/Medium/Expanded): плитка [TitleCard] в тональном
- * контейнере (`overlay045`/`cornerM` + мягкая тень) без рамки и без зазора вокруг постера —
- * постер идёт в край карточки (его собственный клип `cornerM` совпадает с формой контейнера),
- * отступы есть только у текстовой части ([TitleCard]'овский `titlePadding`).
+ * Ячейка вида «Сетка постеров» (Compact/Medium/Expanded): «голая» плитка [TitleCard] без
+ * контейнера — постер и название прямо на фоне экрана, как рельсы Home (2026-10-14, запрос
+ * пользователя: серая плашка `overlay045` с тенью выглядела как рамка вокруг карточки).
  *
  * Постер занимает всю ширину ячейки: [TitleCard] умеет только фиксированную ширину, поэтому ей
  * отдаётся заведомо большая (`contentMaxWidth`) вместе с `fillMaxWidth()` — внешний размер
@@ -230,25 +229,15 @@ private fun LibraryPosterCell(
     actions: LibraryItemActions,
 ) {
     val dimens = AnixThemeTokens.dimens
-    val colors = AnixThemeTokens.colors
-    val cardShape = RoundedCornerShape(dimens.cornerM)
 
     Box {
-        Box(
-            modifier =
-                Modifier
-                    .shadow(LIBRARY_CARD_SHADOW_ELEVATION, cardShape)
-                    .background(colors.overlay045, cardShape),
-        ) {
-            TitleCard(
-                release = release,
-                onClick = { actions.onReleaseClick(release.id) },
-                modifier = Modifier.fillMaxWidth(),
-                onLongClick = { actions.onMenuReleaseIdChange(release.id) },
-                posterWidth = dimens.contentMaxWidth,
-                titlePadding = PaddingValues(horizontal = dimens.spaceS, vertical = dimens.spaceXs),
-            )
-        }
+        TitleCard(
+            release = release,
+            onClick = { actions.onReleaseClick(release.id) },
+            modifier = Modifier.fillMaxWidth(),
+            onLongClick = { actions.onMenuReleaseIdChange(release.id) },
+            posterWidth = dimens.contentMaxWidth,
+        )
         LibraryReleaseContextMenu(release = release, actions = actions)
     }
 }
@@ -294,8 +283,8 @@ private val LIBRARY_ROW_MIN_WIDTH = 300.dp
 /** Вертикальный отступ индикатора подгрузки следующей страницы под последней строкой сетки. */
 private val LIBRARY_LOADING_FOOTER_PADDING = 8.dp
 
-/** Мягкая тень тонального контейнера ячейки (строки и плитки) — вместо старой 1.dp-рамки. */
-private val LIBRARY_CARD_SHADOW_ELEVATION = 4.dp
+/** Мягкая тень тонального контейнера ячейки (строки, плитки и Expanded-карточки) — вместо старой 1.dp-рамки. */
+internal val LIBRARY_CARD_SHADOW_ELEVATION = 4.dp
 
 /** Зазор между ячейками на Expanded — точное значение desktop-мокапа (gap 14). */
 internal val LIBRARY_EXPANDED_GAP = 14.dp

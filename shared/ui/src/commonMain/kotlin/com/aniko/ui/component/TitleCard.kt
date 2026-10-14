@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -65,11 +64,6 @@ fun TitleCard(
     // остальные потребители (Profile/Catalog related/Gallery) не передают этот параметр и
     // получают прежний `bodySmall` без изменений.
     captionStyle: TextStyle? = null,
-    // Только [Grid]: отступы вокруг текстовой части (заголовок + subtitle) — нужно, когда
-    // карточка лежит внутри контейнера без собственного паддинга и постер идёт в край
-    // (плитки «Мои списки», см. LibraryItems.kt). Остальные потребители не передают параметр
-    // и получают прежнее поведение.
-    titlePadding: PaddingValues? = null,
 ) {
     when (layout) {
         TitleCardLayout.Grid ->
@@ -82,7 +76,6 @@ fun TitleCard(
                 subtitle,
                 posterWidth,
                 captionStyle,
-                titlePadding,
             )
         TitleCardLayout.List ->
             ListTitleCard(release, onClick, modifier, onLongClick, isNewEpisode, subtitle, posterWidth, meta, trailing)
@@ -100,7 +93,6 @@ private fun GridTitleCard(
     subtitle: String?,
     posterWidth: Dp?,
     captionStyle: TextStyle?,
-    titlePadding: PaddingValues?,
 ) {
     val dimens = AnixThemeTokens.dimens
     // Expanded-гейт рейтинг-бейджа: desktop-мокап кладёт его в top-end ([GridTopEndOverlay]),
@@ -150,26 +142,22 @@ private fun GridTitleCard(
             }
         }
 
-        // Текстовая часть вынесена в свою колонку: когда карточка лежит в контейнере, где постер
-        // идёт в край (плитки «Мои списки»), внешний паддинг нужен только тексту, не постеру.
-        Column(modifier = if (titlePadding != null) Modifier.padding(titlePadding) else Modifier) {
+        Text(
+            text = release.title,
+            style = captionStyle ?: MaterialTheme.typography.bodySmall,
+            // minLines = maxLines: без резервирования второй строки карточки с однострочным
+            // названием ниже соседей и ряды сетки "пляшут" по высоте.
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = dimens.spaceXs),
+        )
+        if (subtitle != null) {
             Text(
-                text = release.title,
-                style = captionStyle ?: MaterialTheme.typography.bodySmall,
-                // minLines = maxLines: без резервирования второй строки карточки с однострочным
-                // названием ниже соседей и ряды сетки "пляшут" по высоте.
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = dimens.spaceXs),
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

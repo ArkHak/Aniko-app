@@ -86,7 +86,9 @@ import org.koin.compose.viewmodel.koinViewModel
  * P13.T7: на [com.aniko.ui.adaptive.AnixWindowSize.Expanded] — desktop-раскладка «My Lists»:
  * заголовок + кнопка вида, чипы-вкладки и сетка под ними ([LibraryExpandedContent]).
  *
- * Ячейки всех видов обёрнуты в один overlay-контейнер (`overlay045`/`overlay07`/`cornerM`).
+ * Строки видов «Список» обёрнуты в тональный overlay-контейнер (`overlay045`/`cornerM` + мягкая
+ * тень) без рамки; плитки «Сетка постеров» — «голые» [com.aniko.ui.component.TitleCard] без
+ * контейнера, как рельсы Home (2026-10).
  */
 @Composable
 fun LibraryScreen(
