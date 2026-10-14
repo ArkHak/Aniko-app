@@ -86,9 +86,15 @@ internal fun AnixNavGraph(
 private inline fun <reified T : Any> NavGraphBuilder.posterComposable(
     noinline enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
     noinline exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
+    noinline popEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? =
+        enterTransition,
     noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
-    composable<T>(enterTransition = enterTransition, exitTransition = exitTransition) { entry ->
+    composable<T>(
+        enterTransition = enterTransition,
+        exitTransition = exitTransition,
+        popEnterTransition = popEnterTransition,
+    ) { entry ->
         CompositionLocalProvider(LocalPosterVisibilityScope provides this) { content(entry) }
     }
 }
@@ -170,7 +176,8 @@ private fun NavGraphBuilder.listSectionRoutes(
 ) {
     posterComposable<AnixDestination.Home>(
         enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
+        exitTransition = { listExitTransition() },
+        popEnterTransition = { listPopEnterTransition() },
     ) {
         ListDetailHost(paneStacks.forTab(DetailPaneTab.HOME)) {
             HomeScreen(
@@ -189,7 +196,8 @@ private fun NavGraphBuilder.listSectionRoutes(
     }
     posterComposable<AnixDestination.Search>(
         enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
+        exitTransition = { listExitTransition() },
+        popEnterTransition = { listPopEnterTransition() },
     ) {
         ListDetailHost(paneStacks.forTab(DetailPaneTab.SEARCH)) {
             SearchScreen(onReleaseClick = titleNavigator::openTitle)
@@ -197,13 +205,15 @@ private fun NavGraphBuilder.listSectionRoutes(
     }
     posterComposable<AnixDestination.Schedule>(
         enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
+        exitTransition = { listExitTransition() },
+        popEnterTransition = { listPopEnterTransition() },
     ) {
         ListDetailHost(paneStacks.forTab(DetailPaneTab.SCHEDULE)) { ScheduleScreen() }
     }
     posterComposable<AnixDestination.Library>(
         enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
+        exitTransition = { listExitTransition() },
+        popEnterTransition = { listPopEnterTransition() },
     ) {
         ListDetailHost(paneStacks.forTab(DetailPaneTab.LIBRARY)) {
             LibraryScreen(onReleaseClick = titleNavigator::openTitle)
@@ -222,7 +232,14 @@ private fun NavGraphBuilder.titleDetailRoutes(
     navController: NavHostController,
     titleNavigator: TitleNavigator,
 ) {
-    posterComposable<AnixDestination.ReleaseDetails> { entry ->
+    // Без перелёта постера (обычный `composable`, без scope для `sharedPosterTarget`): переход —
+    // shared axis Z, см. KDoc `TitleTransitions.kt`.
+    composable<AnixDestination.ReleaseDetails>(
+        enterTransition = { titleEnterTransition() },
+        exitTransition = { titleExitTransition() },
+        popEnterTransition = { titlePopEnterTransition() },
+        popExitTransition = { titlePopExitTransition() },
+    ) { entry ->
         val route: AnixDestination.ReleaseDetails = entry.toRoute()
         ReleaseDetailsScreen(
             releaseId = route.releaseId,

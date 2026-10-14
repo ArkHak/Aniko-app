@@ -7,6 +7,7 @@
 
 package com.aniko.app.feature.release
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -649,6 +650,9 @@ private fun CompactHeroHeader(
                     .padding(top = HERO_COVER_HEIGHT - HERO_CARD_OVERLAP)
                     .clip(RoundedCornerShape(topStart = dimens.cornerL, topEnd = dimens.cornerL))
                     .background(bgElevated)
+                    // Метаданные (студия/автор/…) приходят вторым запросом уже после открытия —
+                    // карточка плавно раскрывается под них, а не скачком раздвигает страницу.
+                    .animateContentSize()
                     .padding(horizontal = HERO_CARD_HORIZONTAL_PADDING, vertical = dimens.spaceM),
             verticalArrangement = Arrangement.spacedBy(dimens.spaceS),
         ) {

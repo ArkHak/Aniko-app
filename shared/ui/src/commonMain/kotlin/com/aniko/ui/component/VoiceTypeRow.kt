@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
@@ -40,7 +41,7 @@ import com.aniko.ui.theme.AnixThemeTokens
 
 /**
  * Строка типа озвучки в флоу выбора серии (P8.T6, `docs/REELWAVE_PLAN.md`): имя + бейдж
- * [SubBadge] (только если [VoiceType.isSub], живая верификация подтвердила реальное поле
+ * тег «SUB» (только если [VoiceType.isSub], живая верификация подтвердила реальное поле
  * `is_sub`), состав озвучки ([VoiceType.workers]) или заметка «тот же состав, что у X»
  * ([sameCastAsName], см. [com.aniko.model.VoiceType] и вызывающую сторону про сравнение
  * непустых `workers`), количество серий и счётчик просмотров ([VoiceType.viewCount] — тоже
@@ -99,6 +100,7 @@ fun VoiceTypeRow(
         buildString {
             append(voiceType.name)
             if (qualityLabel != null) append(", ").append(qualityLabel)
+            if (voiceType.isSub) append(", ").append(strings.badgeSubContentDescription)
             if (subtitle != null) append(", ").append(subtitle)
             voiceType.episodesCount?.let { append(", ").append(strings.releaseEpisodesCount(it)) }
             voiceType.viewCount?.let { append(", ").append(strings.releaseVoiceTypeViewsContentDescription(it)) }
@@ -135,7 +137,7 @@ fun VoiceTypeRow(
     }
 }
 
-/** Левая часть строки — аватар/монограмма, имя, бейдж качества, [SubBadge] и подпись. */
+/** Левая часть строки — аватар/монограмма, имя, теги качества/SUB и подпись. */
 @Composable
 private fun RowScope.VoiceTypeInfo(
     voiceType: VoiceType,
@@ -151,25 +153,37 @@ private fun RowScope.VoiceTypeInfo(
     ) {
         VoiceTypeAvatar(name = voiceType.name, iconUrl = voiceType.icon, size = VOICE_TYPE_AVATAR_SIZE)
         Column(verticalArrangement = Arrangement.spacedBy(dimens.spaceXs)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(dimens.spaceS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = voiceType.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
-                )
-                QualityBadge(quality = voiceType.quality, strings = strings)
-                if (voiceType.isSub) SubBadge()
-            }
-            voiceTypeSubtitle(voiceType, sameCastAsName, strings)?.let { subtitle ->
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = SUBTITLE_ALPHA),
-                )
+            // Имя — строго одна строка с многоточием: раньше оно занимало всю ширину Row, и бейджи
+            // качества/SUB сжимались до вертикальной полоски («1/0/8/0/p» столбиком).
+            Text(
+                text = voiceType.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val qualityLabel = strings.qualityBadgeLabel(voiceType.quality)
+            val subtitle = voiceTypeSubtitle(voiceType, sameCastAsName, strings)
+            if (qualityLabel != null || voiceType.isSub || subtitle != null) {
+                // Метаданные строкой ниже имени, как у стримингов («HD · SUB · состав»):
+                // компактные контурные теги фиксированной высоты + подпись с многоточием.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(dimens.spaceXs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    qualityLabel?.let { MetaTag(text = it, color = contentColor, emphasized = true) }
+                    if (voiceType.isSub) MetaTag(text = strings.badgeSub, color = contentColor)
+                    subtitle?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor.copy(alpha = SUBTITLE_ALPHA),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
@@ -257,33 +271,35 @@ private fun compactSuffix(
 }
 
 /**
- * Бейдж качества дорожки (Anixart 10): 1 = "1080p", 2 = "1440p", 3 = "4K".
- * Фон/текст — `primary/onPrimary`: это гарантированная пары контраста ≥ 4.5:1 по спецификации
- * Material Design, что удовлетворяет требованию WCAG 2.1 AA для мелкого текста.
+ * Компактный тег метаданных дорожки (качество «1080p»/«4K», «SUB») в стиле стриминговых сервисов:
+ * контур 1dp и скругление 4dp, текст никогда не переносится. [emphasized] (качество) красит текст
+ * и контур в `primary` — акцент на главном признаке, без заливки, которая спорит с аватаром.
+ * Контраст: текст — [color]/`primary` поверх фона строки (`surfaceVariant`/выбранный тинт),
+ * обе пары — штатные M3-пары ≥ 4.5:1.
  */
 @Composable
-private fun QualityBadge(
-    quality: Int,
-    strings: Strings,
+private fun MetaTag(
+    text: String,
+    color: Color,
+    emphasized: Boolean = false,
 ) {
-    val label = strings.qualityBadgeLabel(quality)
-    if (label != null) {
-        Box(
-            modifier =
-                Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(percent = 50),
-                    ).padding(horizontal = 6.dp, vertical = 2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+    val tint = if (emphasized) MaterialTheme.colorScheme.primary else color
+    val shape = RoundedCornerShape(META_TAG_CORNER)
+    Box(
+        modifier =
+            Modifier
+                .border(BorderStroke(META_TAG_BORDER_WIDTH, tint.copy(alpha = META_TAG_BORDER_ALPHA)), shape)
+                .padding(horizontal = META_TAG_PADDING_H, vertical = META_TAG_PADDING_V),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -366,6 +382,12 @@ private const val DECIMAL_SCALE = 10
 private const val ACCENT_SELECTED_CONTAINER_ALPHA = 0.14f
 private const val ACCENT_SELECTED_BORDER_ALPHA = 0.5f
 private val ACCENT_SELECTED_BORDER_WIDTH = 1.dp
+
+private val META_TAG_CORNER = 4.dp
+private val META_TAG_BORDER_WIDTH = 1.dp
+private const val META_TAG_BORDER_ALPHA = 0.6f
+private val META_TAG_PADDING_H = 5.dp
+private val META_TAG_PADDING_V = 1.dp
 
 /** Размер круглого аватара/монограммы команды озвучки. */
 private val VOICE_TYPE_AVATAR_SIZE = 36.dp

@@ -312,13 +312,15 @@ internal fun AchievementsSection(
         }
 
         if (isExpanded) {
+            // Те же значки с картинкой, что на телефоне, только переносом в несколько строк: раньше
+            // десктоп рисовал текстовые чипы без иконок, и сами значки достижений там не было видно.
             FlowRow(
                 modifier = titleModifier,
-                horizontalArrangement = Arrangement.spacedBy(ACHIEVEMENT_CHIP_GAP),
-                verticalArrangement = Arrangement.spacedBy(ACHIEVEMENT_CHIP_GAP),
+                horizontalArrangement = Arrangement.spacedBy(dimens.spaceM),
+                verticalArrangement = Arrangement.spacedBy(dimens.spaceM),
             ) {
                 achievements.forEach { achievement ->
-                    AchievementChip(label = achievement.name)
+                    AchievementBadge(achievement = achievement)
                 }
             }
         } else {
@@ -362,52 +364,10 @@ private fun AchievementBadge(achievement: Achievement) {
     }
 }
 
-@Composable
-private fun AchievementChip(label: String) {
-    val primary = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(ACHIEVEMENT_CHIP_RADIUS)
-    // Сервер отдаёт только полученные бейджи (см. KDoc `Achievement`) — неполученных состояний
-    // нет, параметр `selected` был мёртвым (ревью F12, 2026-09-17): активный стиль зашит.
-    val containerColor = primary.copy(alpha = ACHIEVEMENT_SELECTED_CONTAINER_ALPHA)
-    val borderColor = primary.copy(alpha = ACHIEVEMENT_SELECTED_BORDER_ALPHA)
-
-    Box(
-        modifier =
-            Modifier
-                .clip(shape)
-                .background(containerColor, shape)
-                .border(BorderStroke(ACHIEVEMENT_CHIP_BORDER_WIDTH, borderColor), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            modifier =
-                Modifier.padding(
-                    horizontal = ACHIEVEMENT_CHIP_HORIZONTAL_PADDING,
-                    vertical = ACHIEVEMENT_CHIP_VERTICAL_PADDING,
-                ),
-            style =
-                MaterialTheme.typography.labelMedium.copy(
-                    fontSize = ACHIEVEMENT_CHIP_FONT_SIZE,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
 private val ACHIEVEMENT_BADGE_SIZE = 56.dp
 private val ACHIEVEMENT_BADGE_WIDTH = 72.dp
-private val ACHIEVEMENT_CHIP_RADIUS = 20.dp
-private val ACHIEVEMENT_CHIP_BORDER_WIDTH = 1.dp
-private val ACHIEVEMENT_CHIP_HORIZONTAL_PADDING = 16.dp
-private val ACHIEVEMENT_CHIP_VERTICAL_PADDING = 9.dp
-private val ACHIEVEMENT_CHIP_GAP = 8.dp
 private val ACHIEVEMENT_TITLE_FONT_SIZE = 15.sp
 private val ACHIEVEMENT_TITLE_GAP = 10.dp
-private val ACHIEVEMENT_CHIP_FONT_SIZE = 12.5.sp
-private const val ACHIEVEMENT_SELECTED_CONTAINER_ALPHA = 0.2f
-private const val ACHIEVEMENT_SELECTED_BORDER_ALPHA = 0.5f
 
 /**
  * Сетка статистики — Track A (точное соответствие макету): мокап рисует ровно 4 плитки в сетке

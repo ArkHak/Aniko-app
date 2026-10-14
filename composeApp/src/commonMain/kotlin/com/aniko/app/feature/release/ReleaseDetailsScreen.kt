@@ -1,5 +1,7 @@
 package com.aniko.app.feature.release
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -104,7 +106,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * на hero-обложке (`ExpandedDrawerHeader` в `ReleaseHeaderSection.kt`), поэтому `TopAppBar`
  * остаётся только на Medium.
  */
-@Suppress("LongParameterList") // 7 параметров: releaseId/modifier/viewModel — обязательный
+@Suppress("LongParameterList", "LongMethod") // LongMethod: кроссфейд фаз (2026-10-14) — линейная
+// раздача тех же трёх веток, что и раньше. LongParameterList: 7 параметров: releaseId/modifier/viewModel — обязательный
 // каркас экрана, pendingEpisode*/pendingVoiceTypeId/onEpisodeClick — deep link (P10.T7 + шеринг
 // любимой озвучки, см. их собственный KDoc); группировать deep-link-параметры в конфиг-класс
 // добавило бы косвенность ради пары полей.
@@ -151,37 +154,47 @@ fun ReleaseDetailsScreen(
         topBar = { if (windowSize == AnixWindowSize.Medium) ReleaseDetailsTopBar(onBack = { titleNavigator.back() }) },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when {
-                state.isLoading && state.release == null ->
-                    ReleaseDetailsSkeleton(releaseId = releaseId, modifier = Modifier.fillMaxSize())
+            val phase =
+                when {
+                    state.release != null -> DetailsPhase.CONTENT
+                    state.errorMessage != null && !state.isLoading -> DetailsPhase.ERROR
+                    else -> DetailsPhase.LOADING
+                }
+            // Скелетон → контент мягким кроссфейдом, а не скачком кадра (2026-10-14): обложка
+            // скелетона и героя лежат в одном месте, поэтому смена читается как «дорисовка».
+            Crossfade(targetState = phase, animationSpec = tween(DETAILS_CROSSFADE_MS), label = "details-phase") {
+                when (it) {
+                    DetailsPhase.LOADING ->
+                        ReleaseDetailsSkeleton(releaseId = releaseId, modifier = Modifier.fillMaxSize())
 
-                state.errorMessage != null && state.release == null ->
-                    AnixErrorState(
-                        message = state.errorMessage.toReleaseMessage(LocalStrings.current),
-                        onRetry = viewModel::retry,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    DetailsPhase.ERROR ->
+                        AnixErrorState(
+                            message = state.errorMessage?.toReleaseMessage(LocalStrings.current).orEmpty(),
+                            onRetry = viewModel::retry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
 
-                state.release != null ->
-                    ReleaseDetailsContent(
-                        state = state,
-                        onWatchTargetResolved = openTarget,
-                        resolvePlayTarget = viewModel::resolvePlayTarget,
-                        onSelectVoiceType = viewModel::selectVoiceType,
-                        onSelectSource = viewModel::selectSource,
-                        onEpisodeClick = { sourceId, position, host ->
-                            onEpisodeClick(releaseId, sourceId, position, host)
-                        },
-                        onEpisodeLongClick = viewModel::toggleWatched,
-                        onChangeListStatus = viewModel::changeListStatus,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onRetryDetails = viewModel::retryDetails,
-                        onRetryStale = viewModel::retryStaleRelease,
-                        onOpenTitle = titleNavigator::openTitle,
-                        onOpenComments = titleNavigator::openComments,
-                        onShareClick = onShareClick,
-                        onBackClick = { titleNavigator.back() },
-                    )
+                    DetailsPhase.CONTENT ->
+                        ReleaseDetailsContent(
+                            state = state,
+                            onWatchTargetResolved = openTarget,
+                            resolvePlayTarget = viewModel::resolvePlayTarget,
+                            onSelectVoiceType = viewModel::selectVoiceType,
+                            onSelectSource = viewModel::selectSource,
+                            onEpisodeClick = { sourceId, position, host ->
+                                onEpisodeClick(releaseId, sourceId, position, host)
+                            },
+                            onEpisodeLongClick = viewModel::toggleWatched,
+                            onChangeListStatus = viewModel::changeListStatus,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onRetryDetails = viewModel::retryDetails,
+                            onRetryStale = viewModel::retryStaleRelease,
+                            onOpenTitle = titleNavigator::openTitle,
+                            onOpenComments = titleNavigator::openComments,
+                            onShareClick = onShareClick,
+                            onBackClick = { titleNavigator.back() },
+                        )
+                }
             }
 
             SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
@@ -581,6 +594,11 @@ private fun ReleaseDetailsSkeleton(
         }
     }
 }
+
+/** Фаза экрана для кроссфейда скелетон/ошибка/контент. */
+private enum class DetailsPhase { LOADING, ERROR, CONTENT }
+
+private const val DETAILS_CROSSFADE_MS = 220
 
 private val RELEASE_SKELETON_HERO_HEIGHT = 260.dp
 private val RELEASE_SKELETON_TITLE_HEIGHT = 24.dp

@@ -1,6 +1,5 @@
 package com.aniko.app.feature.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -184,7 +183,6 @@ private fun LibraryRowCell(
     actions: LibraryItemActions,
 ) {
     val dimens = AnixThemeTokens.dimens
-    val colors = AnixThemeTokens.colors
     val rowShape = RoundedCornerShape(dimens.cornerM)
 
     Box {
@@ -201,13 +199,11 @@ private fun LibraryRowCell(
                     ListStatusChip(status, style = ListStatusChipStyle.Full)
                 }
             },
-            // Современный тональный контейнер без рамки (2026-10): мягкая тень + заливка overlay045,
-            // единый вид со плитками [LibraryPosterCell]. Сам ProgressRow (общий и на Home
-            // Continue Watching) не тронут — оформление снаружи через modifier.
-            modifier =
-                Modifier
-                    .shadow(LIBRARY_CARD_SHADOW_ELEVATION, rowShape)
-                    .background(colors.overlay045, rowShape),
+            // «Голая» строка без контейнера, как списки YouTube/Netflix (2026-10-14): постер и текст
+            // прямо на фоне экрана, клип нужен только чтобы ripple нажатия был скруглённым. Прежняя
+            // тень под полупрозрачной заливкой overlay045 на Android просвечивала сквозь фон и
+            // выглядела толстой серой рамкой вокруг карточки.
+            modifier = Modifier.clip(rowShape),
         )
         LibraryReleaseContextMenu(release = release, actions = actions)
     }
@@ -282,9 +278,6 @@ private val LIBRARY_ROW_MIN_WIDTH = 300.dp
 
 /** Вертикальный отступ индикатора подгрузки следующей страницы под последней строкой сетки. */
 private val LIBRARY_LOADING_FOOTER_PADDING = 8.dp
-
-/** Мягкая тень тонального контейнера ячейки (строки, плитки и Expanded-карточки) — вместо старой 1.dp-рамки. */
-internal val LIBRARY_CARD_SHADOW_ELEVATION = 4.dp
 
 /** Зазор между ячейками на Expanded — точное значение desktop-мокапа (gap 14). */
 internal val LIBRARY_EXPANDED_GAP = 14.dp

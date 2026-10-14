@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -282,8 +281,8 @@ private fun LibraryExpandedEmpty(
 
 /**
  * Ячейка 3-колоночной сетки Expanded: row padding 12, radius 14, тональный контейнер
- * `overlay045` с мягкой тенью [LIBRARY_CARD_SHADOW_ELEVATION] без рамки — единый современный
- * стиль со строками/плитками Compact/Medium ([LibraryRowCell]/[LibraryPosterCell]); арт 52×52
+ * `overlay045` без рамки и без тени (тень под полупрозрачной заливкой просвечивает сквозь неё серым
+ * ореолом) — плоская тональная плашка, как карточки стримингов; арт 52×52
  * radius 11; имя 13sp/600 Manrope; подпись прогресса 11sp `textSecondary60`; gap 12.
  * Арт/текстовый столбец вынесены в [LibraryExpandedCardArt]/[LibraryExpandedCardInfo] — иначе
  * тело превышает detekt `LongMethod`.
@@ -306,7 +305,6 @@ private fun LibraryExpandedListCard(
     Box(
         modifier =
             modifier
-                .shadow(LIBRARY_CARD_SHADOW_ELEVATION, cardShape)
                 .clip(cardShape)
                 .background(colors.overlay045, cardShape),
     ) {
