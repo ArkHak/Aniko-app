@@ -74,4 +74,20 @@ class PlayerSkipSegmentsTest {
     fun openingOnlyHasNoEnding() {
         assertFalse(isEndingStarted(listOf(op), currentMs = 1_500_000, durationMs = duration))
     }
+
+    @Test
+    fun aniSkipEpisodeComesFromEpisodeNameNotPosition() {
+        // Sibnet нумерует `position` с 0: «1 серия» — position 0, AniSkip нужна серия 1.
+        assertEquals(1, aniSkipEpisodeNumber(episodeName = "1 серия", position = 0))
+        assertEquals(2, aniSkipEpisodeNumber(episodeName = "2 серия", position = 1))
+        // Kodik — с 1, номер совпадает.
+        assertEquals(12, aniSkipEpisodeNumber(episodeName = "12 серия", position = 12))
+        assertEquals(5, aniSkipEpisodeNumber(episodeName = "2 сезон 5 серия", position = 4))
+    }
+
+    @Test
+    fun aniSkipEpisodeFallsBackToPositionWithoutNumberInName() {
+        assertEquals(5, aniSkipEpisodeNumber(episodeName = null, position = 5))
+        assertEquals(5, aniSkipEpisodeNumber(episodeName = "Фильм", position = 5))
+    }
 }

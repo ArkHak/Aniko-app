@@ -57,6 +57,73 @@ class SkipTimesRepositoryTest {
         }
 
     @Test
+    fun foundIdIsRevalidatedAfterTtl() =
+        runTest {
+            val settings = MapSettings()
+            val api = FakeApi()
+
+            SkipTimesRepository(api, settings, FixedClock(NOW_MS)).segments(RELEASE_ID, TITLE, 2023, 28, 1)
+            val beforeTtl = NOW_MS + SkipTimesRepository.FOUND_TTL_MILLIS - 1
+            SkipTimesRepository(api, settings, FixedClock(beforeTtl)).segments(RELEASE_ID, TITLE, 2023, 28, 2)
+            assertEquals(1, api.searchCalls)
+
+            val afterTtl = NOW_MS + SkipTimesRepository.FOUND_TTL_MILLIS + 1
+            SkipTimesRepository(api, settings, FixedClock(afterTtl)).segments(RELEASE_ID, TITLE, 2023, 28, 3)
+            assertEquals(2, api.searchCalls)
+        }
+
+    @Test
+    fun legacyEntryWithoutMatcherVersionIsRevalidatedImmediately() =
+        runTest {
+            // Запись старой сборки: неверный id, без версии сопоставления, проверен «только что».
+            val settings = MapSettings()
+            settings.putInt(SkipTimesRepository.malIdKey(RELEASE_ID), WRONG_MAL_ID)
+            settings.putLong(SkipTimesRepository.checkedAtKey(RELEASE_ID), NOW_MS)
+            val api = FakeApi()
+
+            SkipTimesRepository(api, settings, FixedClock(NOW_MS + 1_000)).segments(RELEASE_ID, TITLE, 2023, 28, 1)
+
+            assertEquals(1, api.searchCalls)
+            assertEquals(listOf(MAL_ID to 1), api.skipCalls)
+            assertEquals(MAL_ID, settings.getIntOrNull(SkipTimesRepository.malIdKey(RELEASE_ID)))
+            assertEquals(
+                SkipTimesRepository.MATCHER_VERSION,
+                settings.getIntOrNull(SkipTimesRepository.matcherVersionKey(RELEASE_ID)),
+            )
+        }
+
+    @Test
+    fun networkFailureDuringRevalidationKeepsStoredId() =
+        runTest {
+            val settings = MapSettings()
+            SkipTimesRepository(FakeApi(), settings, FixedClock(NOW_MS)).segments(RELEASE_ID, TITLE, 2023, 28, 1)
+            val failing = FakeApi(searchFails = true)
+
+            val afterTtl = NOW_MS + SkipTimesRepository.FOUND_TTL_MILLIS + 1
+            val result = SkipTimesRepository(failing, settings, FixedClock(afterTtl)).segments(RELEASE_ID, TITLE, 2023, 28, 1)
+
+            assertEquals(listOf(OP), result)
+            assertEquals(listOf(MAL_ID to 1), failing.skipCalls)
+            // Прежняя отметка проверки не сдвинута — следующая серия попробует перепроверить снова.
+            assertEquals(NOW_MS, settings.getLongOrNull(SkipTimesRepository.checkedAtKey(RELEASE_ID)))
+        }
+
+    @Test
+    fun networkFailureDuringRevalidationDoesNotUseLegacyId() =
+        runTest {
+            val settings = MapSettings()
+            settings.putInt(SkipTimesRepository.malIdKey(RELEASE_ID), WRONG_MAL_ID)
+            settings.putLong(SkipTimesRepository.checkedAtKey(RELEASE_ID), NOW_MS)
+            val failing = FakeApi(searchFails = true)
+
+            val result = SkipTimesRepository(failing, settings, FixedClock(NOW_MS + 1_000)).segments(RELEASE_ID, TITLE, 2023, 28, 1)
+
+            assertTrue(result.isEmpty())
+            assertTrue(failing.skipCalls.isEmpty())
+            assertEquals(WRONG_MAL_ID, settings.getIntOrNull(SkipTimesRepository.malIdKey(RELEASE_ID)))
+        }
+
+    @Test
     fun networkFailureIsFailOpenAndNotPersisted() =
         runTest {
             val settings = MapSettings()
@@ -158,6 +225,7 @@ class SkipTimesRepositoryTest {
     private companion object {
         const val RELEASE_ID = 186
         const val MAL_ID = 52991
+        const val WRONG_MAL_ID = 56885
         const val TITLE = "Sousou no Frieren"
         const val NOW_MS = 1_800_000_000_000L
         val OP = SkipSegment(SkipSegmentKind.OPENING, 3_000, 93_000)

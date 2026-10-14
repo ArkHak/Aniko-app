@@ -272,6 +272,7 @@ class PlayerViewModel(
                             positionKey = key.toPositionKey(),
                         )
                     }
+                    loadSkipSegments(key, resolved.episodeName)
                 }
                 // Та же логика для истории просмотра ("Фаза 6"): плееру не нужно знать об успехе
                 // синхронизации истории, ошибку тоже проглатываем, а не мешаем воспроизведению.
@@ -285,7 +286,6 @@ class PlayerViewModel(
             }
         }
         checkNeighbourFallback(key)
-        loadSkipSegments(key)
         // P16.T7 — авто-продолжение: сохранённая позиция читается параллельно с кадром видео и не
         // задерживает его показ. Только при позиции дальше самого начала (см. [RESUME_MIN_POSITION_MS])
         // — иначе плашка всплывала бы на каждой почти нетронутой серии.
@@ -299,11 +299,15 @@ class PlayerViewModel(
     }
 
     /**
-     * P17.T1 — таймкоды опенинга/эндинга серии. Параллельно с загрузкой видео и не задерживает её;
-     * любой сбой (нет сети, релиз не найден) — просто без кнопки «Пропустить» (fail-open, как и
-     * сам [SkipTimesRepository]). Номер серии для AniSkip — `position` Anixart.
+     * P17.T1 — таймкоды опенинга/эндинга серии. Стартует, как только `episode/target` отдал имя
+     * серии, и не задерживает кадр видео; любой сбой (нет сети, релиз не найден) — просто без кнопки
+     * «Пропустить» (fail-open, как и сам [SkipTimesRepository]). Номер серии для AniSkip —
+     * человеческий, из [episodeName] ([aniSkipEpisodeNumber]), а не `position` Anixart.
      */
-    private fun loadSkipSegments(key: LoadKey) {
+    private fun loadSkipSegments(
+        key: LoadKey,
+        episodeName: String?,
+    ) {
         viewModelScope.launch {
             val release =
                 skipTimesRelease?.takeIf { it.id == key.releaseId }
@@ -322,7 +326,7 @@ class PlayerViewModel(
                     originalTitle = release.originalTitle,
                     year = release.year,
                     episodesTotal = release.episodesTotal,
-                    episode = key.position,
+                    episode = aniSkipEpisodeNumber(episodeName, key.position),
                 )
             if (loadedKey == key && segments.isNotEmpty()) {
                 _uiState.update { it.copy(skipSegments = segments) }

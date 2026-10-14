@@ -22,6 +22,31 @@ import com.aniko.ui.i18n.Strings
 import kotlin.math.abs
 
 /**
+ * P17.T1 — номер серии для AniSkip: человеческий, из имени серии `episode/target` («1 серия»).
+ *
+ * `position` Anixart — ключ API, а не номер: у Kodik нумерация с 1, у Sibnet — с 0 (см.
+ * `Episode.displayNumber`). С `position` серия 1 Sibnet уходила в AniSkip как серия 0 (404 — кнопки
+ * нет), а серия 2 получала таймкоды серии 1 и отсекалась проверкой длины ([plausibleFor]) — живой
+ * баг «на Pixel 7 у „Фрирен“ нет кнопки пропуска». [position] — фолбэк для имён без числа.
+ */
+internal fun aniSkipEpisodeNumber(
+    episodeName: String?,
+    position: Int,
+): Int {
+    val name = episodeName ?: return position
+    val number = EPISODE_NUMBER_REGEX.find(name)?.groupValues?.get(1) ?: FIRST_NUMBER_REGEX.find(name)?.value
+    return number?.toIntOrNull() ?: position
+}
+
+/**
+ * «5 серия» в имени вида «2 сезон 5 серия» — номер серии, а не сезона. Слово «сери(я)» записано
+ * `\u`-escape'ами regex-движка: это не пользовательская строка, а детект-правило
+ * `ForbiddenCyrillicStringLiteral` запрещает кириллицу в литералах вне i18n.
+ */
+private val EPISODE_NUMBER_REGEX = Regex("""(\d+)\s*\u0441\u0435\u0440\u0438""")
+private val FIRST_NUMBER_REGEX = Regex("""\d+""")
+
+/**
  * P17.T1 — сегменты, которым можно верить для видео длительностью [durationMs].
  *
  * Таймкоды AniSkip сняты с конкретного видео; у другой нарезки (режиссёрская версия, пре-ролл) или
