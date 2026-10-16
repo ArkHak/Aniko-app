@@ -86,19 +86,26 @@ class SqlDelightListMembershipStore(
         }
     }
 
+    /**
+     * «Пустые» серверные значения (`status == null`, `isFavorite == false`) пишутся с
+     * NULL-таймстампом — как «неизвестные»: многие листинги не знают статуса пользователя и
+     * отдают их всегда, и такая строка должна уступить первому источнику, который статус знает
+     * (см. KDoc запроса `initFromServer` в `ListMembership.sq`).
+     */
     override suspend fun initFromServer(
         releaseId: ReleaseId,
         status: ListStatus?,
         isFavorite: Boolean,
         fetchedAt: Instant,
     ) {
+        val fetchedAtMillis = fetchedAt.toEpochMilliseconds()
         withContext(dispatcher) {
             database.listMembershipQueries.initFromServer(
                 release_id = releaseId.toLong(),
                 status = status?.apiValue?.toLong(),
-                status_updated_at = fetchedAt.toEpochMilliseconds(),
+                status_updated_at = fetchedAtMillis.takeIf { status != null },
                 is_favorite = isFavorite,
-                favorite_updated_at = fetchedAt.toEpochMilliseconds(),
+                favorite_updated_at = fetchedAtMillis.takeIf { isFavorite },
             )
         }
     }

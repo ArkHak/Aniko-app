@@ -143,4 +143,51 @@ class ListMembershipLwwTest {
             assertEquals(ListStatus.WATCHING, store.observeStatus(releaseId).first())
             assertTrue(store.observeFavorite(releaseId).first())
         }
+
+    @Test
+    fun initFromServer_unknownStatusRow_isFilledByLaterServerStatus() =
+        runTest {
+            // Чистая установка: расписание/discover не знают статус пользователя и заводят строку с
+            // null, затем карточка релиза приносит настоящий статус — он обязан победить.
+            store.initFromServer(releaseId, null, isFavorite = false, fetchedAt = Instant.fromEpochMilliseconds(1_000))
+            store.initFromServer(releaseId, ListStatus.WATCHING, isFavorite = true, fetchedAt = Instant.fromEpochMilliseconds(2_000))
+
+            assertEquals(ListStatus.WATCHING, store.observeStatus(releaseId).first())
+            assertTrue(store.observeFavorite(releaseId).first())
+        }
+
+    @Test
+    fun initFromServer_unknownStatusRow_laterServerNullDoesNotClearKnownStatus() =
+        runTest {
+            store.initFromServer(releaseId, ListStatus.WATCHING, isFavorite = true, fetchedAt = Instant.fromEpochMilliseconds(1_000))
+            store.initFromServer(releaseId, null, isFavorite = false, fetchedAt = Instant.fromEpochMilliseconds(2_000))
+
+            assertEquals(ListStatus.WATCHING, store.observeStatus(releaseId).first())
+            assertTrue(store.observeFavorite(releaseId).first())
+        }
+
+    @Test
+    fun initFromServer_localRemoval_isNotRevivedByServerStatus() =
+        runTest {
+            // Пользователь убрал релиз из списка (правка ещё в очереди) — устаревший ответ сервера
+            // со статусом не должен вернуть его обратно, даже если пришёл позже по времени.
+            store.initFromServer(releaseId, ListStatus.WATCHING, isFavorite = true, fetchedAt = Instant.fromEpochMilliseconds(1_000))
+            store.setStatus(releaseId, null, Instant.fromEpochMilliseconds(2_000))
+            store.setFavorite(releaseId, false, Instant.fromEpochMilliseconds(2_000))
+
+            store.initFromServer(releaseId, ListStatus.WATCHING, isFavorite = true, fetchedAt = Instant.fromEpochMilliseconds(3_000))
+
+            assertNull(store.observeStatus(releaseId).first())
+            assertFalse(store.observeFavorite(releaseId).first())
+        }
+
+    @Test
+    fun initFromServer_unknownStatusRow_isOverriddenByLocalEdit() =
+        runTest {
+            store.initFromServer(releaseId, null, isFavorite = false, fetchedAt = Instant.fromEpochMilliseconds(5_000))
+            // Локальные часы могут отставать от момента фетча — «неизвестный» статус всё равно уступает.
+            store.setStatus(releaseId, ListStatus.PLANNED, Instant.fromEpochMilliseconds(1_000))
+
+            assertEquals(ListStatus.PLANNED, store.observeStatus(releaseId).first())
+        }
 }

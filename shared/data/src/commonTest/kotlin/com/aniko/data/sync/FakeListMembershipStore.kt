@@ -21,11 +21,16 @@ import kotlin.time.Instant
 class FakeListMembershipStore : ListMembershipStore {
     private val rows = MutableStateFlow<Map<ReleaseId, ListMembership>>(emptyMap())
 
+    /** Аналог непустого `status_updated_at`/`favorite_updated_at`: значение уже известно. */
+    private val knownStatus = mutableSetOf<ReleaseId>()
+    private val knownFavorite = mutableSetOf<ReleaseId>()
+
     /** Тестовый сеттер — имитирует то, что локальный стор уже "знает" статус до вызова [drain][SyncQueueWorker.drain]. */
     fun seedStatus(
         releaseId: ReleaseId,
         status: ListStatus?,
     ) {
+        knownStatus += releaseId
         update(releaseId) { it.copy(status = status) }
     }
 
@@ -38,6 +43,7 @@ class FakeListMembershipStore : ListMembershipStore {
         status: ListStatus?,
         updatedAt: Instant,
     ) {
+        knownStatus += releaseId
         update(releaseId) { it.copy(status = status) }
     }
 
@@ -48,18 +54,35 @@ class FakeListMembershipStore : ListMembershipStore {
         isFavorite: Boolean,
         updatedAt: Instant,
     ) {
+        knownFavorite += releaseId
         update(releaseId) { it.copy(isFavorite = isFavorite) }
     }
 
-    /** Как реальный SQL `INSERT OR IGNORE` — не перезаписывает уже существующую строку. */
+    /**
+     * Как реальный SQL `initFromServer`: заводит строку, а в существующей заполняет только
+     * «неизвестные» поля — заведённые сервером с пустым значением (`status == null`,
+     * `isFavorite == false`) и ещё не тронутые локальной правкой.
+     */
     override suspend fun initFromServer(
         releaseId: ReleaseId,
         status: ListStatus?,
         isFavorite: Boolean,
         fetchedAt: Instant,
     ) {
-        if (releaseId in rows.value) return
-        rows.value = rows.value + (releaseId to ListMembership(status, isFavorite))
+        val existing = rows.value[releaseId]
+        val fillStatus = status != null && releaseId !in knownStatus
+        val fillFavorite = isFavorite && releaseId !in knownFavorite
+        if (fillStatus) knownStatus += releaseId
+        if (fillFavorite) knownFavorite += releaseId
+        val base = existing ?: ListMembership(status, isFavorite)
+        rows.value =
+            rows.value + (
+                releaseId to
+                    base.copy(
+                        status = if (fillStatus) status else base.status,
+                        isFavorite = if (fillFavorite) isFavorite else base.isFavorite,
+                    )
+            )
     }
 
     private fun update(

@@ -15,9 +15,9 @@ import kotlin.Boolean;
 CREATE TABLE listMembership (
     release_id          INTEGER NOT NULL PRIMARY KEY,
     status               INTEGER,                             -- ListStatus.apiValue; NULL = не в списке
-    status_updated_at    INTEGER,                              -- NULL = статус ещё не выставлялся
+    status_updated_at    INTEGER,                              -- NULL = статус неизвестен (не выставлялся или сервер не знал)
     is_favorite           INTEGER AS Boolean NOT NULL DEFAULT 0,
-    favorite_updated_at   INTEGER                               -- NULL = избранное ещё не выставлялось
+    favorite_updated_at   INTEGER                               -- NULL = избранное неизвестно (см. initFromServer)
 );
 
 -- LWW: новое значение применяется только если его updatedAt не старше уже сохранённого
@@ -46,18 +46,41 @@ ON CONFLICT(release_id) DO UPDATE SET
         WHEN listMembership.favorite_updated_at IS NULL OR excluded.favorite_updated_at >= listMembership.favorite_updated_at
         THEN excluded.favorite_updated_at ELSE listMembership.favorite_updated_at END;
 
--- Первичная синхронизация "сервер → listMembership" (P4.T4/T6, найдено ревью S3): заводит строку
--- ТОЛЬКО если её ещё не было (INSERT OR IGNORE, конфликт по PRIMARY KEY на release_id — никогда
--- не перезаписывает существующую). Существующая строка — это либо уже просинканное с сервера
--- значение (второй раз трогать незачем), либо несинканная локальная оптимистичная правка
--- (перезаписать её здесь значило бы затереть pending-мутацию свежим, но по факту устаревшим для
--- сервера, ответом — ровно тот риск, ради которого releaseEntity.upsert сам НЕ трогает эту
--- таблицу, см. KDoc Release.sq). Односторонний компромисс: если статус в списке меняется на
--- ДРУГОМ устройстве уже ПОСЛЕ первой синхронизации на этом, локальная копия сама не обновится —
--- подхватится следующей локальной мутацией; полноценная server-wins сверка — вне объёма Фазы 4.
+-- Первичная синхронизация "сервер → listMembership" (P4.T4/T6, найдено ревью S3). Заводит строку,
+-- если её ещё не было, а в существующей заполняет ТОЛЬКО «неизвестные» поля — те, у которых
+-- таймстамп NULL. Известное значение (уже просинканное с сервера или несинканная локальная
+-- оптимистичная правка) не перезаписывается никогда: затереть его здесь значило бы потерять
+-- pending-мутацию свежим, но по факту устаревшим для сервера, ответом — ровно тот риск, ради
+-- которого releaseEntity.upsert сам НЕ трогает эту таблицу, см. KDoc Release.sq.
+--
+-- «Неизвестное» поле: часть источников (расписание, discover, поиск, фильтр) не знает статуса
+-- пользователя и всегда отдаёт profile_list_status = null / is_favorite = false. Вызывающая сторона
+-- (SqlDelightListMembershipStore.initFromServer) передаёт для такого «пустого» значения
+-- NULL-таймстамп, и строка остаётся открытой для первого источника, который статус знает (карточка
+-- релиза, история, «Мои списки»). Без этого на чистой установке строку заводило расписание, и
+-- карточка тайтла из «Смотрю» показывала «В список», пока не откроешь «Мои списки». Локальные
+-- правки (setStatus/setFavorite) всегда пишут таймстамп, поэтому сюда не попадают — в том числе
+-- удаление из списка (status = NULL с непустым status_updated_at), ждущее отправки в очереди.
+--
+-- Односторонний компромисс: если известный статус меняется на ДРУГОМ устройстве уже ПОСЛЕ первой
+-- синхронизации на этом, локальная копия здесь не обновится — это делает авторитетная починка
+-- LibraryRepository.syncToLocalCache для эндпоинтов, которые за статус отвечают.
 initFromServer:
-INSERT OR IGNORE INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(release_id) DO UPDATE SET
+    status = CASE
+        WHEN listMembership.status_updated_at IS NULL AND excluded.status_updated_at IS NOT NULL
+        THEN excluded.status ELSE listMembership.status END,
+    status_updated_at = CASE
+        WHEN listMembership.status_updated_at IS NULL AND excluded.status_updated_at IS NOT NULL
+        THEN excluded.status_updated_at ELSE listMembership.status_updated_at END,
+    is_favorite = CASE
+        WHEN listMembership.favorite_updated_at IS NULL AND excluded.favorite_updated_at IS NOT NULL
+        THEN excluded.is_favorite ELSE listMembership.is_favorite END,
+    favorite_updated_at = CASE
+        WHEN listMembership.favorite_updated_at IS NULL AND excluded.favorite_updated_at IS NOT NULL
+        THEN excluded.favorite_updated_at ELSE listMembership.favorite_updated_at END;
 
 selectByReleaseId:
 SELECT * FROM listMembership WHERE release_id = ?;
