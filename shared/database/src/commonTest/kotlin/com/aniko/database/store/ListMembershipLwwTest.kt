@@ -190,4 +190,51 @@ class ListMembershipLwwTest {
 
             assertEquals(ListStatus.PLANNED, store.observeStatus(releaseId).first())
         }
+
+    @Test
+    fun initFromServer_authoritativeNull_marksStatusKnown() =
+        runTest {
+            store.initFromServer(releaseId, null, isFavorite = false, fetchedAt = Instant.fromEpochMilliseconds(1_000))
+            assertFalse(store.isStatusKnown(releaseId))
+
+            store.initFromServer(
+                releaseId,
+                null,
+                isFavorite = false,
+                fetchedAt = Instant.fromEpochMilliseconds(2_000),
+                authoritative = true,
+            )
+            assertTrue(store.isStatusKnown(releaseId))
+
+            // Дальше «пустая» строка уже не открыта для листинга со статусом.
+            store.initFromServer(releaseId, ListStatus.WATCHING, isFavorite = true, fetchedAt = Instant.fromEpochMilliseconds(3_000))
+            assertNull(store.observeStatus(releaseId).first())
+            assertFalse(store.observeFavorite(releaseId).first())
+        }
+
+    @Test
+    fun initFromServer_authoritative_doesNotOverrideLocalEdit() =
+        runTest {
+            store.setStatus(releaseId, ListStatus.PLANNED, Instant.fromEpochMilliseconds(1_000))
+
+            store.initFromServer(
+                releaseId,
+                ListStatus.WATCHING,
+                isFavorite = true,
+                fetchedAt = Instant.fromEpochMilliseconds(2_000),
+                authoritative = true,
+            )
+
+            assertEquals(ListStatus.PLANNED, store.observeStatus(releaseId).first())
+        }
+
+    @Test
+    fun isStatusKnown_noRowOrFavoriteOnly_isFalse() =
+        runTest {
+            assertFalse(store.isStatusKnown(releaseId))
+            store.setFavorite(releaseId, true, Instant.fromEpochMilliseconds(1_000))
+            assertFalse(store.isStatusKnown(releaseId))
+            store.setStatus(releaseId, null, Instant.fromEpochMilliseconds(2_000))
+            assertTrue(store.isStatusKnown(releaseId))
+        }
 }

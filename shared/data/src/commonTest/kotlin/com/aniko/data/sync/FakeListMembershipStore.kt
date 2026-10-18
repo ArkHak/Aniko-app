@@ -68,10 +68,11 @@ class FakeListMembershipStore : ListMembershipStore {
         status: ListStatus?,
         isFavorite: Boolean,
         fetchedAt: Instant,
+        authoritative: Boolean,
     ) {
         val existing = rows.value[releaseId]
-        val fillStatus = status != null && releaseId !in knownStatus
-        val fillFavorite = isFavorite && releaseId !in knownFavorite
+        val fillStatus = (authoritative || status != null) && releaseId !in knownStatus
+        val fillFavorite = (authoritative || isFavorite) && releaseId !in knownFavorite
         if (fillStatus) knownStatus += releaseId
         if (fillFavorite) knownFavorite += releaseId
         val base = existing ?: ListMembership(status, isFavorite)
@@ -84,6 +85,8 @@ class FakeListMembershipStore : ListMembershipStore {
                     )
             )
     }
+
+    override suspend fun isStatusKnown(releaseId: ReleaseId): Boolean = releaseId in knownStatus
 
     private fun update(
         releaseId: ReleaseId,

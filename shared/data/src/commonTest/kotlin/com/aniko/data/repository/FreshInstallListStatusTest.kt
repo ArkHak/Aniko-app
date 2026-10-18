@@ -54,6 +54,9 @@ class FreshInstallListStatusTest {
         }
         """.trimIndent()
 
+    private var releaseStatusJson = "${ListStatus.WATCHING.apiValue}"
+    private val releaseRequests = mutableListOf<String>()
+
     private val client =
         HttpClient(
             MockEngine { request ->
@@ -68,7 +71,10 @@ class FreshInstallListStatusTest {
                                 "friday": [], "saturday": [], "sunday": []
                             }
                             """.trimIndent()
-                        "/release/$releaseId" -> """{ "code": 0, "release": ${releaseJson("${ListStatus.WATCHING.apiValue}")} }"""
+                        "/release/$releaseId" -> {
+                            releaseRequests += request.url.encodedPath
+                            """{ "code": 0, "release": ${releaseJson(releaseStatusJson)} }"""
+                        }
                         else -> error("Unexpected path: ${request.url.encodedPath}")
                     }
                 respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -101,11 +107,40 @@ class FreshInstallListStatusTest {
             scheduleRepository.observeSchedule().toList()
             assertEquals(null, membership.observeStatus(releaseId).first())
 
-            // Кэш карточки свежий (расписание только что положило релиз) — сдвигаем время за TTL,
-            // чтобы карточка сходила в сеть, как на живом запуске после первого показа расписания.
-            clock.now = Instant.fromEpochMilliseconds(30L * 24 * 60 * 60 * 1000)
+            // Кэш релиза свежий (расписание только что его положило) — карточка всё равно обязана
+            // сходить в сеть: статус пользователя в кэше неизвестен (найдено вживую на iOS).
             releaseRepository.observeRelease(releaseId).toList()
 
+            assertEquals(1, releaseRequests.size)
             assertEquals(ListStatus.WATCHING, membership.observeStatus(releaseId).first())
+        }
+
+    @Test
+    fun releaseCard_serverSaysNotInList_isRememberedAndNotRefetchedWhileFresh() =
+        runTest {
+            releaseStatusJson = "null"
+            scheduleRepository.observeSchedule().toList()
+
+            releaseRepository.observeRelease(releaseId).toList()
+            releaseRepository.observeRelease(releaseId).toList()
+
+            // Пустой ответ карточки — тоже знание («ни в одном списке»): второй показ берёт кэш.
+            assertEquals(1, releaseRequests.size)
+            assertEquals(true, membership.isStatusKnown(releaseId))
+            assertEquals(null, membership.observeStatus(releaseId).first())
+        }
+
+    @Test
+    fun releaseCard_localEditPending_isNotOverwrittenByCard() =
+        runTest {
+            scheduleRepository.observeSchedule().toList()
+            membership.setStatus(releaseId, ListStatus.PLANNED, Instant.fromEpochMilliseconds(1))
+
+            releaseRepository.observeRelease(releaseId).toList()
+
+            // Статус известен (локальная правка) — карточка при свежем кэше в сеть не идёт и не
+            // перетирает правку.
+            assertEquals(0, releaseRequests.size)
+            assertEquals(ListStatus.PLANNED, membership.observeStatus(releaseId).first())
         }
 }

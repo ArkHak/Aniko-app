@@ -52,6 +52,31 @@ class CacheFirstFlowTest {
         }
 
     @Test
+    fun freshCache_forceRefresh_emitsCacheThenNetwork() =
+        runTest {
+            val local = MutableStateFlow<String?>("incomplete-value")
+            val clock = FakeClock(now = fetchedAt + 30.minutes)
+            var refreshCalls = 0
+
+            val result =
+                cacheFirstFlow(
+                    local = local,
+                    stampAt = { fetchedAt },
+                    policy = policy,
+                    refresh = {
+                        refreshCalls++
+                        local.value = "complete-value"
+                    },
+                    clock = clock,
+                    forceRefresh = { true },
+                ).toList()
+
+            assertEquals(1, refreshCalls)
+            assertEquals(listOf("incomplete-value", "complete-value"), result.map { it.value })
+            assertEquals(Cached.Origin.NETWORK, result.last().origin)
+        }
+
+    @Test
     fun staleCache_emitsCacheThenNetwork() =
         runTest {
             val local = MutableStateFlow<String?>("stale-value")

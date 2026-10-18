@@ -33,13 +33,22 @@ import kotlin.time.Instant
  * [local], сама функция ничего не возвращает).
  * @param clock источник текущего времени — параметр, а не `Clock.System` напрямую, чтобы тесты
  * могли подставить фиксированное время.
+ * @param forceRefresh `true` — считать кэш устаревшим независимо от [policy]: значение в нём
+ * свежее, но заведомо неполное (например, релиз положил листинг, не знающий статуса пользователя).
+ * Кэш всё равно эмитится сразу, как при обычном устаревании.
+ *
+ * `@Suppress("LongParameterList")`: каждый параметр — отдельная независимая политика одной
+ * сущности кэша; группировать их в класс ради лимита детекта значило бы заводить обёртку, которую
+ * каждый из вызывающих собирает ровно один раз.
  */
+@Suppress("LongParameterList")
 internal fun <T> cacheFirstFlow(
     local: Flow<T?>,
     stampAt: suspend () -> Instant?,
     policy: CachePolicy,
     refresh: suspend () -> Unit,
     clock: Clock,
+    forceRefresh: suspend () -> Boolean = { false },
 ): Flow<Cached<T>> =
     flow {
         val cached = local.first()
@@ -54,7 +63,7 @@ internal fun <T> cacheFirstFlow(
         }
 
         val fetchedAt = stampAt()
-        val isFresh = fetchedAt != null && policy.isFresh(fetchedAt, clock.now())
+        val isFresh = fetchedAt != null && policy.isFresh(fetchedAt, clock.now()) && !forceRefresh()
         if (isFresh) {
             emit(Cached(value = cached, origin = Cached.Origin.CACHE, isStale = false, fetchedAt = fetchedAt))
             return@flow

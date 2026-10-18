@@ -110,6 +110,11 @@ class ReleaseRepository(
      * Карточка релиза — БД как SSOT, `release(releaseId)` обновляет её в фоне, см. `cacheFirstFlow`.
      * `listMembershipStore.initFromServer` заводит членство в списках из ответа сервера (см. его
      * KDoc) — без этого шага `myListStatus`/`isFavorite` никогда бы не попадали в локальную БД.
+     *
+     * Карточка — авторитетный источник статуса (`authoritative = true`), и она идёт в сеть даже при
+     * свежем кэше, пока статус локально неизвестен ([ListMembershipStore.isStatusKnown]): листинги
+     * (расписание, discover, поиск) кладут релиз в кэш без статуса пользователя, и без этого
+     * карточка тайтла из «Смотрю» на чистой установке показывала «В список» весь TTL кэша.
      */
     fun observeRelease(releaseId: ReleaseId): Flow<Cached<Release>> =
         cacheFirstFlow(
@@ -120,9 +125,16 @@ class ReleaseRepository(
                 val fetched = release(releaseId)
                 val now = clock.now()
                 releaseCacheStore.upsert(fetched, now)
-                listMembershipStore.initFromServer(releaseId, fetched.myListStatus, fetched.isFavorite, now)
+                listMembershipStore.initFromServer(
+                    releaseId = releaseId,
+                    status = fetched.myListStatus,
+                    isFavorite = fetched.isFavorite,
+                    fetchedAt = now,
+                    authoritative = true,
+                )
             },
             clock = clock,
+            forceRefresh = { !listMembershipStore.isStatusKnown(releaseId) },
         )
 
     fun observeWatching(page: Int): Flow<Cached<Paged<Release>>> {
