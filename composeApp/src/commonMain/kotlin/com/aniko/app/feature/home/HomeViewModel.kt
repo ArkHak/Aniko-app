@@ -7,12 +7,16 @@ import com.aniko.data.repository.LibraryRepository
 import com.aniko.data.repository.ReleaseRepository
 import com.aniko.data.repository.ScheduleRepository
 import com.aniko.model.AnixError
+import com.aniko.model.CatalogFilter
+import com.aniko.model.CatalogSort
+import com.aniko.model.ListStatus
 import com.aniko.model.Release
 import com.aniko.model.WeekDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /**
@@ -46,6 +50,10 @@ class HomeViewModel(
             .onEach { watching -> updateState { copy(watching = watching) } }
             .launchIn(viewModelScope)
 
+        // Персональные рельсы — по личной истории просмотра, независимо от фильтра «Продолжить
+        // смотреть» (см. KDoc loadPersonalRails).
+        viewModelScope.launch { loadPersonalRails() }
+
         dispatch(HomeIntent.LoadMoreWatching)
         dispatch(HomeIntent.RetryBanners)
         dispatch(HomeIntent.RetryDiscussing)
@@ -75,6 +83,45 @@ class HomeViewModel(
             if (page.items.isNotEmpty() || page.endReached || page.error != null) return
             watchingPaginator.loadNext()
         }
+    }
+
+    /**
+     * Сигнал персональных рельс — первая страница `history` (от свежего к старому), без неё —
+     * список «Смотрю». Гость или ошибка сети — сигнала нет, рельс тоже (секции не обязательные).
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // нет сигнала = нет рельс
+    private suspend fun loadPersonalRails() {
+        val signal =
+            try {
+                libraryRepository.history(0).items.ifEmpty {
+                    libraryRepository.myList(ListStatus.WATCHING, 0).items
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        val rails =
+            buildPersonalRails(
+                watching = signal.take(PERSONAL_SEED_WINDOW),
+                detailsOf = releaseRepository::releaseDetails,
+                genrePicks = { genre ->
+                    val paginator =
+                        releaseRepository.filterPaginator(
+                            CatalogFilter(genres = setOf(genre), sort = CatalogSort.POPULARITY),
+                        )
+                    // Популярное в жанре у «насмотренного» аккаунта часто уже просмотрено целиком
+                    // (замечено вживую) — добираем до [GENRE_PICK_PAGES] страниц, пока не хватит нового.
+                    repeat(GENRE_PICK_PAGES) {
+                        val page = paginator.state.value
+                        val enough = page.items.count { it.isFreshForUser() } >= GENRE_PICK_TARGET
+                        if (page.endReached || page.error != null || enough) return@repeat
+                        paginator.loadNext()
+                    }
+                    paginator.state.value.items
+                },
+            )
+        updateState { copy(personalRails = rails) }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -178,6 +225,15 @@ private fun Clock.todayWeekDay(): WeekDay {
 
 /** Сколько пустых после фильтра страниц истории дочитываем подряд (см. `loadWatching`). */
 private const val CONTINUE_WATCHING_MAX_EMPTY_PAGES = 3
+
+/** Сколько страниц каталога по жанру максимум листаем ради рельсы «Ещё в жанре». */
+private const val GENRE_PICK_PAGES = 3
+
+/** Сколько «новых» тайтлов достаточно для рельсы жанра. */
+private const val GENRE_PICK_TARGET = 10
+
+/** Сколько свежих тайтлов истории служат сигналом для персональных рельс. */
+private const val PERSONAL_SEED_WINDOW = 20
 
 private const val SECONDS_PER_DAY = 86_400L
 private const val DAYS_IN_WEEK = 7L

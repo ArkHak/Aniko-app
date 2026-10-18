@@ -1,5 +1,6 @@
 package com.aniko.app.feature.search
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -8,8 +9,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
@@ -75,6 +80,9 @@ internal fun CatalogScreenContent(
 ) {
     val dimens = AnixThemeTokens.dimens
     val windowSize = LocalAnixWindowSize.current
+    val focusManager = LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
+    val historyEntries = state.historySuggestions
 
     // Track A (сверка Compact-раскладки, 2026-09-04): дефолтный цвет M3 Surface непрозрачен и
     // перекрывает корневую заливку приложения (`AppTheme`, iOS `systemGroupedBackground`) —
@@ -89,6 +97,7 @@ internal fun CatalogScreenContent(
                 state = state,
                 windowSize = windowSize,
                 onIntent = onIntent,
+                onSearchFocusChanged = { searchFocused = it },
                 // Отступ от верхнего края/заголовка: у Expanded он уже заложен в ExpandedScreenTitle.
                 modifier =
                     Modifier.padding(
@@ -100,15 +109,36 @@ internal fun CatalogScreenContent(
                             },
                     ),
             )
-            CatalogResultsGrid(
-                pagingState = state.pagingState,
-                onReleaseClick = onReleaseClick,
-                onLoadMore = { onIntent(SearchIntent.LoadMore) },
-                onRetry = { onIntent(SearchIntent.Retry) },
-                onSetListStatus = { id, status -> onIntent(SearchIntent.SetListStatus(id, status)) },
-                onRemoveFromList = { id -> onIntent(SearchIntent.RemoveFromList(id)) },
-                modifier = Modifier.weight(1f),
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                CatalogResultsGrid(
+                    pagingState = state.pagingState,
+                    onReleaseClick = { id ->
+                        onIntent(SearchIntent.ResultOpened)
+                        // Иначе на Desktop панель истории осталась бы висеть рядом с ящиком тайтла.
+                        focusManager.clearFocus()
+                        onReleaseClick(id)
+                    },
+                    onLoadMore = { onIntent(SearchIntent.LoadMore) },
+                    onRetry = { onIntent(SearchIntent.Retry) },
+                    onSetListStatus = { id, status -> onIntent(SearchIntent.SetListStatus(id, status)) },
+                    onRemoveFromList = { id -> onIntent(SearchIntent.RemoveFromList(id)) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // История/подсказки — поверх выдачи, пока поле поиска в фокусе (P17, волна 2).
+                if (searchFocused && historyEntries.isNotEmpty()) {
+                    SearchHistoryPanel(
+                        entries = historyEntries,
+                        showHeader = state.query.isBlank(),
+                        onSelect = { query ->
+                            onIntent(SearchIntent.HistorySelected(query))
+                            focusManager.clearFocus()
+                        },
+                        onRemove = { query -> onIntent(SearchIntent.HistoryRemoved(query)) },
+                        onClear = { onIntent(SearchIntent.HistoryCleared) },
+                        modifier = Modifier.padding(top = dimens.spaceS),
+                    )
+                }
+            }
         }
     }
 }

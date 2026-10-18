@@ -126,6 +126,12 @@ kotlin {
             // ссылается ни на один тип `uk.co.caprica.*`, отдельная зависимость здесь не нужна.
         }
 
+        // runTest в commonTest (например, PersonalRailsTest) компилируется и в androidUnitTest —
+        // без этой зависимости там `Unresolved reference 'runTest'`.
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         // F2/F3 (Фаза 11): смоук-harness — см. KDoc `composeApp/src/desktopTest/.../smoke/`.
         // desktopTest, а НЕ commonTest: `runComposeUiTest` из commonTest компилируется и в
         // androidUnitTest, где без Robolectric он падает — см. KDoc AnikoSmokeHarness.kt.

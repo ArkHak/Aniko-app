@@ -435,4 +435,17 @@ val RuStrings: Strings =
         override val catalogStatusClearContentDescription = "Сбросить фильтр по статусу"
         override val catalogGenresClearContentDescription = "Сбросить фильтр по жанрам"
         override val catalogFiltersResetContentDescription = "Сбросить все фильтры"
+
+        // --- Каталог: история поиска ---
+        override val searchHistoryTitle = "Недавние запросы"
+        override val searchHistoryClear = "Очистить"
+        override val searchHistoryRemoveContentDescription: (String) -> String =
+            { query -> "Удалить из истории: $query" }
+
+        // --- Главная: персональные рельсы ---
+        override val homeBecauseYouWatched: (String) -> String = { title -> "Потому что вы смотрели «$title»" }
+        override val homeMoreInGenre: (String) -> String = { genre -> "Ещё в жанре «$genre»" }
+
+        // --- Плеер: «Сейчас играет» ---
+        override val playbackNotificationChannelName = "Воспроизведение"
     }

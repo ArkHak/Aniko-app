@@ -242,6 +242,14 @@ private fun LazyListScope.homeContentItems(
         )
     }
 
+    homePersonalRailItems(
+        rails = state.personalRails,
+        windowSize = windowSize,
+        strings = strings,
+        onReleaseClick = onReleaseClick,
+        posterWidth = railPosterWidth,
+    )
+
     homeRailItems(
         state = state,
         windowSize = windowSize,
@@ -250,6 +258,58 @@ private fun LazyListScope.homeContentItems(
         onReleaseClick = onReleaseClick,
         posterWidth = railPosterWidth,
     )
+}
+
+/**
+ * Персональные рельсы (P17, волна 2, см. [buildPersonalRails]) — сразу под «Продолжить смотреть»:
+ * они продолжают то, что пользователь смотрит. Раскладка та же, что у «Топ недели»: сетка на
+ * Expanded, горизонтальная рельса на Compact/Medium. Повторить нечего — рельса появляется,
+ * только когда уже загружена.
+ */
+private fun LazyListScope.homePersonalRailItems(
+    rails: List<PersonalRail>,
+    windowSize: AnixWindowSize,
+    strings: Strings,
+    onReleaseClick: (Int) -> Unit,
+    posterWidth: Dp,
+) {
+    rails.forEach { rail ->
+        val title =
+            when (val reason = rail.reason) {
+                is PersonalRailReason.BecauseYouWatched -> strings.homeBecauseYouWatched(reason.title)
+                is PersonalRailReason.FavoriteGenre -> strings.homeMoreInGenre(reason.genre)
+            }
+        val key =
+            when (rail.reason) {
+                is PersonalRailReason.BecauseYouWatched -> "home_personal_because"
+                is PersonalRailReason.FavoriteGenre -> "home_personal_genre"
+            }
+        item(key = key) {
+            val railState = AnixContentState(items = rail.items, isLoading = false, errorMessage = null)
+            if (windowSize == AnixWindowSize.Expanded) {
+                HomeRailGridSection(
+                    title = title,
+                    state = railState,
+                    onRetry = {},
+                    onReleaseClick = onReleaseClick,
+                )
+            } else {
+                HorizontalPosterRail(
+                    title = title,
+                    state = railState,
+                    key = { it.id },
+                    onRetry = {},
+                    windowSize = windowSize,
+                ) { release ->
+                    TitleCard(
+                        release = release,
+                        onClick = { onReleaseClick(release.id) },
+                        posterWidth = posterWidth,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

@@ -98,6 +98,7 @@ enum class PlaybackEngineProblem {
  *
  * Создавать напрямую не нужно — есть [rememberEmbedVideoController].
  */
+@Suppress("TooManyFunctions") // одна платформенная граница: дробить — плодить expect-классы
 expect class EmbedVideoController() {
     /**
      * `false` — платформа без работающего JS-моста (например, системный WebView без нужных
@@ -154,6 +155,18 @@ expect class EmbedVideoController() {
      * мост увидел `<video>` и список качеств ([PreferredQualityApplier]).
      */
     fun setPreferredQuality(heightPx: Int?)
+
+    /**
+     * Медиасессия страницы для системной плашки «Сейчас играет» (P17, волна 2). Нужна на iOS:
+     * WebKit публикует в Now Playing сессию embed-страницы (заголовок вида «Kodik Player»), а не
+     * `MPNowPlayingInfoCenter` приложения, — поэтому метаданные передаются в саму страницу
+     * (`navigator.mediaSession`). Android (WebView без Media Session API — там своя `MediaSession`
+     * приложения) и Desktop — no-op. `null` — не переопределять сессию страницы.
+     */
+    fun setPageMediaSession(session: PageMediaSession?)
+
+    /** Нажатия «след./пред.» в плашке медиасессии страницы (см. [setPageMediaSession]). */
+    var onPageMediaSessionCommand: ((PageMediaSessionCommand) -> Unit)?
 
     /** Снимает мост с WebView. Вызывается из [rememberEmbedVideoController], вручную не нужен. */
     fun release()

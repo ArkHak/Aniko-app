@@ -135,6 +135,11 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun setPlaybackRate(rate: Float) = send(EmbedVideoCommand.rate(rate))
 
+    // Android: у WebView нет Media Session API — системную плашку ведёт `MediaSession` приложения.
+    actual fun setPageMediaSession(session: PageMediaSession?) = Unit
+
+    actual var onPageMediaSessionCommand: ((PageMediaSessionCommand) -> Unit)? = null
+
     /** Ручной выбор в плеере: действует на текущую серию и снимает автоприменение настройки. */
     actual fun setQuality(quality: String) {
         qualityApplier.onManualSelection()

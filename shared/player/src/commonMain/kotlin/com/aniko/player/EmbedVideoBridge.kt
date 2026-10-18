@@ -900,8 +900,40 @@ internal fun embedBridgeScript(): String =
         try { return video.play(); } catch (e) { return null; }
       }
 
+      // Media Session API (P17, wave 2): on iOS WebKit publishes the page's session to Now Playing
+      // instead of the app's MPNowPlayingInfoCenter, so the app hands metadata over here. Hosts
+      // may set their own metadata ("Kodik Player") — re-applied from the scan loop when it drifts.
+      var mediaMeta = null;
+      function applyMediaSession() {
+        var ms = navigator.mediaSession;
+        if (!mediaMeta || !ms || typeof MediaMetadata === 'undefined') { return; }
+        try {
+          if (ms.metadata && ms.metadata.title === mediaMeta.t) { return; }
+          ms.metadata = new MediaMetadata({
+            title: mediaMeta.t || '',
+            artist: mediaMeta.a || '',
+            artwork: mediaMeta.art ? [{ src: mediaMeta.art, sizes: '512x512' }] : []
+          });
+          var h = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
+          h('play', function () { exec('play'); });
+          h('pause', function () { exec('pause'); });
+          h('seekbackward', function () { exec('seekBy:-10000'); });
+          h('seekforward', function () { exec('seekBy:10000'); });
+          h('seekto', function (d) { if (d && isFinite(d.seekTime)) { exec('seek:' + Math.round(d.seekTime * 1000)); } });
+          h('nexttrack', mediaMeta.next ? function () { post('$EMBED_BRIDGE_MEDIA_COMMAND_PREFIX|next'); } : null);
+          h('previoustrack', mediaMeta.prev ? function () { post('$EMBED_BRIDGE_MEDIA_COMMAND_PREFIX|prev'); } : null);
+        } catch (e) {}
+      }
+
       function exec(cmd) {
         if (typeof cmd !== 'string') { return; }
+        if (cmd.indexOf('meta:') === 0) {
+          try { mediaMeta = JSON.parse(cmd.slice(5)); } catch (e) { mediaMeta = null; }
+          // Fresh metadata replaces whatever the session shows now.
+          try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; } } catch (e) {}
+          applyMediaSession();
+          return;
+        }
         // An explicit pause wins over a pending start loop (otherwise it would resume playback).
         if (cmd === 'pause' && hostStartTimer) { clearInterval(hostStartTimer); hostStartTimer = null; }
         scan();
@@ -957,7 +989,7 @@ internal fun embedBridgeScript(): String =
 
       wire();
       scan();
-      setInterval(function () { wire(); scan(); send(false); }, 500);
+      setInterval(function () { wire(); scan(); send(false); applyMediaSession(); }, 500);
       if (document.addEventListener) {
         document.addEventListener('DOMContentLoaded', function () { wire(); scan(); }, false);
       }

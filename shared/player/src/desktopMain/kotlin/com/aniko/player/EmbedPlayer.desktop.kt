@@ -264,6 +264,8 @@ private fun DesktopVlcjPlayer(
         Window(
             onCloseRequest = {},
             state = windowState,
+            // Уникальный заголовок (не виден у undecorated-окна) — по нему находится NSWindow.
+            title = VIDEO_WINDOW_TITLE,
             undecorated = true,
             resizable = false,
             // Видео не должно перехватывать клавиатурный фокус у главного окна — иначе
@@ -274,7 +276,11 @@ private fun DesktopVlcjPlayer(
         ) {
             // Нижние углы видео-окна — по скруглению главного окна (fullscreen-режим плеера).
             ClipToOwnerWindowCorners(window)
+            // Системный fullscreen главного окна (зелёная кнопка) — видео едет на его Space.
+            AllowMacFullScreenSpace(window, VIDEO_WINDOW_TITLE)
             SwingPanel(modifier = Modifier.fillMaxSize(), factory = { mediaPlayerComponent })
         }
     }
 }
+
+private const val VIDEO_WINDOW_TITLE = "Aniko video surface"

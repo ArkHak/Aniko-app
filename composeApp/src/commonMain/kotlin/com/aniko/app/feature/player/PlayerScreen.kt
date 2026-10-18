@@ -341,6 +341,24 @@ fun PlayerScreen(
                             playerEpisodes.firstOrNull { it.position == next }?.displayNumber() ?: next.toString()
                         }
 
+                    // Системная плашка «Сейчас играет» (P17, волна 2): шторка/экран блокировки
+                    // Android, Пункт управления iOS. Подпись — имя серии из API, иначе «N серия».
+                    if (controller.isSupported) {
+                        PlayerNowPlaying(
+                            metadata =
+                                state.releaseTitle?.let { title ->
+                                    NowPlayingMetadata(
+                                        title = title,
+                                        subtitle = state.episodeName ?: strings.playerEpisodeChip(currentEpisodeLabel),
+                                        artworkUrl = state.posterUrl,
+                                    )
+                                },
+                            controller = controller,
+                            onNext = if (state.hasNextEpisode) openNextEpisode else null,
+                            onPrevious = if (state.hasPrevEpisode) openPrevEpisode else null,
+                        )
+                    }
+
                     if (controller.isSupported) {
                         // Конец серии — ОДНО место на оба режима (compact/fullscreen): авто-отметка
                         // «просмотрено» (P8.T8) и карточка «Следующая серия» с автопереходом. Раньше

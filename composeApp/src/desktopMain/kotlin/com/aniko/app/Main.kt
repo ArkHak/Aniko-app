@@ -37,7 +37,7 @@ private val IS_MAC_OS: Boolean = System.getProperty("os.name").orEmpty().startsW
 /**
  * Нативная рамка macOS без видимого заголовка: `fullWindowContent` растягивает контент под
  * заголовок, `transparentTitleBar` + `windowTitleVisible = false` убирают его полосу и текст.
- * Остаются системные «светофор» (зелёная — «развернуть», см. ниже), скруглённые углы, тень окна,
+ * Остаются системные «светофор» (зелёная — системный fullscreen, см. ниже), скруглённые углы, тень окна,
  * ресайз за любой край и перетаскивание за верхнюю полосу (~28pt) — всё нативное. Клиентские свойства JBR/OpenJDK
  * (`apple.awt.*`) выставляются на первой композиции — до показа окна.
  */
@@ -47,10 +47,10 @@ private fun NativeMacFrameEffect(window: ComposeWindow) {
         window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
         window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
         window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
-        // Зелёная кнопка — «развернуть» (как было с кастомным хромом), а не системный fullscreen:
-        // видео-/оверлей-окна плеера — отдельные top-level окна, на отдельный fullscreen-Space они
-        // без доработки (`fullScreenAuxiliary`) не попадают. Поддержка — отдельный пункт плана.
-        window.rootPane.putClientProperty("apple.awt.fullscreenable", false)
+        // Зелёная кнопка — системный полноэкранный режим (P17, волна 2). Видео-/оверлей-окна
+        // плеера — отдельные top-level окна; на fullscreen-Space их пускает
+        // `AllowMacFullScreenSpace` (`fullScreenAuxiliary`, :shared:player).
+        window.rootPane.putClientProperty("apple.awt.fullscreenable", true)
     }
 }
 

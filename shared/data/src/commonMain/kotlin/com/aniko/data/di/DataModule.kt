@@ -38,6 +38,7 @@ import com.aniko.data.repository.NotificationRepository
 import com.aniko.data.repository.ProfileRepository
 import com.aniko.data.repository.ReleaseRepository
 import com.aniko.data.repository.ScheduleRepository
+import com.aniko.data.searchhistory.SearchHistoryStore
 import com.aniko.data.session.SessionScopedState
 import com.aniko.data.session.SessionStore
 import com.aniko.data.session.UserDataCleaner
@@ -112,6 +113,7 @@ val dataModule =
         single { PlayerPreferencesStore(settings = get()) }
         single { LibraryPreferencesStore(settings = get()) }
         single { LocalVoicePinStore(settings = get()) }
+        single { SearchHistoryStore(settings = get()) }
         single { TitleVoicePreferenceStore(settings = get()) }
         single { LocalProfilePinnedSectionStore(settings = get()) }
 

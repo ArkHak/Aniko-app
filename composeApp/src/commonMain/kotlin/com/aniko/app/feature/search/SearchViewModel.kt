@@ -6,6 +6,7 @@ import com.aniko.app.navigation.PendingCatalogFilterLink
 import com.aniko.data.paging.Paginator
 import com.aniko.data.repository.LibraryRepository
 import com.aniko.data.repository.ReleaseRepository
+import com.aniko.data.searchhistory.SearchHistoryStore
 import com.aniko.model.CatalogFilter
 import com.aniko.model.Release
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,11 +48,16 @@ import kotlinx.coroutines.launch
  * что `debounce` с фиксированным окном не различает "первое значение потока" и "пользователь
  * печатает" — оператор всегда ждёт `timeoutMillis` тишины после любого значения, включая самое
  * первое. Смена вкладки/чипов НЕ дебаунсится вовсе (не текстовый ввод, а дискретный тап).
+ *
+ * ## История запросов
+ * [SearchHistoryStore] пополняется не на каждый символ, а по явным сигналам «запрос нужен»:
+ * IME-действие Search, тап по записи истории и открытие тайтла из выдачи в режиме поиска.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val releaseRepository: ReleaseRepository,
     private val libraryRepository: LibraryRepository,
+    private val searchHistoryStore: SearchHistoryStore,
 ) : BaseViewModel<SearchState, SearchIntent, SearchEffect>(initialState = SearchState()) {
     private val queryState = MutableStateFlow("")
     private val tabState = MutableStateFlow(CatalogTab.All)
@@ -61,6 +67,10 @@ class SearchViewModel(
     private var activePaginator: Paginator<Release>? = null
 
     init {
+        searchHistoryStore.entries
+            .onEach { entries -> updateState { copy(history = entries) } }
+            .launchIn(viewModelScope)
+
         // Ссылка-набор-фильтров (P16.T2): применить и поглотить. Ссылка может прийти и до
         // создания VM (холодный старт по ссылке — тогда `current` уже держит значение), и после
         // (приложение открыто на каталоге) — поэтому и чтение при старте, и подписка.
@@ -100,6 +110,13 @@ class SearchViewModel(
                 updateState { copy(query = intent.query) }
                 queryState.value = intent.query
             }
+
+            SearchIntent.QuerySubmitted,
+            SearchIntent.ResultOpened,
+            is SearchIntent.HistorySelected,
+            is SearchIntent.HistoryRemoved,
+            SearchIntent.HistoryCleared,
+            -> handleHistoryIntent(intent)
 
             is SearchIntent.TabSelected -> {
                 updateState { copy(tab = intent.tab) }
@@ -142,6 +159,23 @@ class SearchViewModel(
             }
 
             SearchIntent.LoadMore, SearchIntent.Retry -> loadNextAndReportIfMoreFailed()
+        }
+    }
+
+    /** Интенты истории поиска — см. раздел «История запросов» в KDoc класса. */
+    private fun handleHistoryIntent(intent: SearchIntent) {
+        when (intent) {
+            is SearchIntent.HistorySelected -> {
+                updateState { copy(query = intent.query) }
+                queryState.value = intent.query
+                searchHistoryStore.record(intent.query)
+            }
+
+            is SearchIntent.HistoryRemoved -> searchHistoryStore.remove(intent.query)
+
+            SearchIntent.HistoryCleared -> searchHistoryStore.clear()
+
+            else -> searchHistoryStore.record(state.value.query)
         }
     }
 

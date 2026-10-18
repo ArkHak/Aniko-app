@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -81,6 +82,7 @@ internal fun CatalogToolbar(
     windowSize: AnixWindowSize,
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier,
+    onSearchFocusChanged: (Boolean) -> Unit = {},
 ) {
     val dimens = AnixThemeTokens.dimens
     val strings = LocalStrings.current
@@ -92,7 +94,9 @@ internal fun CatalogToolbar(
             onValueChange = { query -> onIntent(SearchIntent.QueryChanged(query)) },
             placeholder = strings.searchPlaceholder,
             clearContentDescription = strings.searchClearContentDescription,
-            modifier = fieldModifier,
+            // Фокус поля управляет панелью истории поиска (`SearchHistoryPanel`) под панелью.
+            modifier = fieldModifier.onFocusChanged { onSearchFocusChanged(it.hasFocus) },
+            onSearch = { onIntent(SearchIntent.QuerySubmitted) },
         )
     }
 

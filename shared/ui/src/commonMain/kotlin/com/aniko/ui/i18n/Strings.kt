@@ -713,6 +713,27 @@ interface Strings {
 
     // Доступное имя кнопки «Сбросить» (сбрасывает все фильтры сразу); видимая подпись — [filterChipReset].
     val catalogFiltersResetContentDescription: String
+
+    // --- Каталог: история поиска и подсказки (P17, волна 2) ---
+    // Заголовок списка недавних запросов под полем поиска.
+    val searchHistoryTitle: String
+
+    // Кнопка очистки всей истории поиска.
+    val searchHistoryClear: String
+
+    // Доступное имя ✕ у записи истории: «Удалить из истории: <запрос>».
+    val searchHistoryRemoveContentDescription: (query: String) -> String
+
+    // --- Главная: персональные рельсы (P17, волна 2) ---
+    // Заголовок рельсы рекомендаций к недавно просмотренному: «Потому что вы смотрели «X»».
+    val homeBecauseYouWatched: (title: String) -> String
+
+    // Заголовок подборки по самому частому жанру просмотра: «Ещё в жанре «фэнтези»».
+    val homeMoreInGenre: (genre: String) -> String
+
+    // --- Плеер: системная плашка «Сейчас играет» (P17, волна 2) ---
+    // Имя канала уведомлений Android для медиаплашки воспроизведения.
+    val playbackNotificationChannelName: String
 }
 
 /** Дефолт — [EnStrings]: тот же выбор, что `defaultLanguageTag = "en"` в `ProvideAppStrings`. */

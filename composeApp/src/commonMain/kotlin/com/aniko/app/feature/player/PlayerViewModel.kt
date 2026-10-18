@@ -109,6 +109,9 @@ data class PlayerUiState(
     val positionKey: PositionKey? = null,
     val alternativeSource: EpisodeSource? = null,
     val skipSegments: List<SkipSegment> = emptyList(),
+    /** Название и постер тайтла — для системной плашки «Сейчас играет» ([PlayerNowPlaying]). */
+    val releaseTitle: String? = null,
+    val posterUrl: String? = null,
 ) {
     /** Следующая серия существует — гейт кнопки «Следующая серия» и карточки автоперехода. */
     val hasNextEpisode: Boolean get() = nextEpisodePosition != null
@@ -320,6 +323,9 @@ class PlayerViewModel(
                     ) {
                         return@launch
                     }
+            if (loadedKey == key) {
+                _uiState.update { it.copy(releaseTitle = release.title, posterUrl = release.posterUrl) }
+            }
             val segments =
                 skipTimesRepository.segments(
                     releaseId = key.releaseId,

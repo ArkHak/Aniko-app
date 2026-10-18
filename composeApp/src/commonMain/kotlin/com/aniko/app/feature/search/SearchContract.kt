@@ -45,7 +45,22 @@ data class SearchState(
     val tab: CatalogTab = CatalogTab.All,
     val filter: CatalogFilter = CatalogFilter(),
     val pagingState: PagingState<Release> = PagingState(),
+    val history: List<String> = emptyList(),
 ) : UiState {
+    /**
+     * Что показать под полем поиска, пока оно в фокусе: при пустом поле — вся история
+     * («Недавние запросы»), при вводе — подсказки из истории, содержащие введённый текст
+     * (без учёта регистра; точное совпадение не предлагается — оно уже в поле).
+     */
+    val historySuggestions: List<String>
+        get() {
+            val typed = query.trim()
+            if (typed.isEmpty()) return history
+            return history
+                .filter { it.contains(typed, ignoreCase = true) && !it.equals(typed, ignoreCase = true) }
+                .take(MAX_TYPED_SUGGESTIONS)
+        }
+
     /**
      * `true` — активен режим поиска по строке (`ReleaseRepository.searchPaginator`), `false` —
      * режим фильтра каталога (`ReleaseRepository.filterPaginator`). Непустой (после `trim`) текст
@@ -66,11 +81,35 @@ data class SearchState(
 
 private val NO_FILTERS = CatalogFilter()
 
+private const val MAX_TYPED_SUGGESTIONS = 5
+
 /** Команды экрана Catalog/Search. */
 sealed interface SearchIntent : UiIntent {
     data class QueryChanged(
         val query: String,
     ) : SearchIntent
+
+    /** IME-действие Search / Enter в поле поиска: запомнить текущий запрос в истории. */
+    data object QuerySubmitted : SearchIntent
+
+    /** Тап по запросу из истории/подсказки: подставить его в поле и запомнить заново. */
+    data class HistorySelected(
+        val query: String,
+    ) : SearchIntent
+
+    /** ✕ у записи истории. */
+    data class HistoryRemoved(
+        val query: String,
+    ) : SearchIntent
+
+    /** «Очистить» над историей. */
+    data object HistoryCleared : SearchIntent
+
+    /**
+     * Открыт тайтл из выдачи: в режиме поиска это лучший сигнал, что запрос «сработал» —
+     * запоминаем его, даже если пользователь не нажимал Search на клавиатуре.
+     */
+    data object ResultOpened : SearchIntent
 
     data class TabSelected(
         val tab: CatalogTab,

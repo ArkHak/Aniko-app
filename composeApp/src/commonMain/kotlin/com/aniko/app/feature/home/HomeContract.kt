@@ -55,6 +55,12 @@ data class HomeState(
      * фолбэком на весь список дня, если фильтр вычистил всё.
      */
     val newEpisodes: SectionState<Release> = SectionState(),
+    /**
+     * Персональные рельсы (P17, волна 2) — «Потому что вы смотрели…» и «Ещё в жанре…», см.
+     * [buildPersonalRails]. Строятся по личной истории просмотра (фолбэк — список «Смотрю»);
+     * пусто — рельс нет (гость, пустая история или источник не ответил), состояния ошибки нет.
+     */
+    val personalRails: List<PersonalRail> = emptyList(),
 ) : UiState
 
 /**

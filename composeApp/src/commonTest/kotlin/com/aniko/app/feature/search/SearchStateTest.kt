@@ -4,6 +4,7 @@ import com.aniko.model.CatalogContentType
 import com.aniko.model.CatalogFilter
 import com.aniko.model.CatalogSort
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -47,5 +48,17 @@ class SearchStateTest {
     @Test
     fun queryAndTabDoNotCountAsFilters() {
         assertFalse(SearchState(query = "Наруто", tab = CatalogTab.New).hasActiveFilters)
+    }
+
+    @Test
+    fun emptyQueryShowsWholeHistory() {
+        val history = listOf("Фрирен", "Наруто")
+        assertEquals(history, SearchState(history = history).historySuggestions)
+    }
+
+    @Test
+    fun typedQuerySuggestsMatchingHistoryWithoutExactMatch() {
+        val state = SearchState(query = "нар", history = listOf("Наруто", "Фрирен", "нар", "Наруто Шиппуден"))
+        assertEquals(listOf("Наруто", "Наруто Шиппуден"), state.historySuggestions)
     }
 }

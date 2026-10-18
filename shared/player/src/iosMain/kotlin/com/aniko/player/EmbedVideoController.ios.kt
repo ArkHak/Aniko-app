@@ -119,6 +119,16 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun setPlaybackRate(rate: Float) = send(EmbedVideoCommand.rate(rate))
 
+    actual fun setPageMediaSession(session: PageMediaSession?) {
+        pageMediaSession = session
+        session?.let { send(it.toBridgeCommand()) }
+    }
+
+    actual var onPageMediaSessionCommand: ((PageMediaSessionCommand) -> Unit)? = null
+
+    /** Последние метаданные — переотправляются, когда мост впервые нашёл фрейм с видео. */
+    private var pageMediaSession: PageMediaSession? = null
+
     /** Ручной выбор в плеере: действует на текущую серию и снимает автоприменение настройки. */
     actual fun setQuality(quality: String) {
         qualityApplier.onManualSelection()
@@ -133,6 +143,10 @@ actual class EmbedVideoController actual constructor() {
         frame: WKFrameInfo,
     ) {
         if (originFilter?.accepts(origin) != true) return
+        parsePageMediaSessionCommand(body)?.let { command ->
+            onPageMediaSessionCommand?.invoke(command)
+            return
+        }
         // Сообщения, не являющиеся state-апдейтом (отладочный отчёт о видимом chrome — см.
         // parseEmbedChromeDebug), состояния не меняют, только логируются.
         // Сообщённая страницей ошибка загрузки (engineProblem) переживает апдейты моста — см. Android.
@@ -144,7 +158,11 @@ actual class EmbedVideoController actual constructor() {
         // Второй фрейм того же домена без видео не должен затирать состояние настоящего.
         val usableFrame = parsed.isVideoFound || videoFrame == null
         if (parsed.isVideoFound) {
+            val firstVideoFrame = videoFrame == null
             videoFrame = frame
+            // Метаданные могли прийти раньше, чем нашёлся фрейм с видео, — тогда они ушли
+            // только во фреймы-кандидаты; повторяем адресно.
+            if (firstVideoFrame) pageMediaSession?.let { send(it.toBridgeCommand()) }
         } else if (videoFrame == null && candidateFrames.size < MAX_CANDIDATE_FRAMES) {
             candidateFrames["${frame.mainFrame}|$origin"] = frame
         }

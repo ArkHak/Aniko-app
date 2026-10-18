@@ -434,4 +434,17 @@ val EnStrings: Strings =
         override val catalogStatusClearContentDescription = "Clear status filter"
         override val catalogGenresClearContentDescription = "Clear genre filter"
         override val catalogFiltersResetContentDescription = "Reset all filters"
+
+        // --- Catalog: search history ---
+        override val searchHistoryTitle = "Recent searches"
+        override val searchHistoryClear = "Clear"
+        override val searchHistoryRemoveContentDescription: (String) -> String =
+            { query -> "Remove from history: $query" }
+
+        // --- Home: personal rails ---
+        override val homeBecauseYouWatched: (String) -> String = { title -> "Because you watched $title" }
+        override val homeMoreInGenre: (String) -> String = { genre -> "More $genre" }
+
+        // --- Player: Now Playing ---
+        override val playbackNotificationChannelName = "Playback"
     }

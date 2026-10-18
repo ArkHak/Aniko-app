@@ -46,6 +46,12 @@ fun ClipToOwnerWindowCorners(child: Window) {
 
 private fun Window.applyOwnerCorners(owner: Window) {
     if (!isDisplayable || width <= 0 || height <= 0) return
+    // В системном fullscreen у главного окна нет скругления — обрезка срезала бы углы видео у
+    // краёв экрана.
+    if (isMacNativeFullScreen(owner)) {
+        runCatching { shape = null }
+        return
+    }
     val ownerBounds = owner.bounds
     val diameter = macWindowCornerRadius * 2
     val ownerShape =

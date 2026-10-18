@@ -369,6 +369,11 @@ actual class EmbedVideoController actual constructor() {
         }
     }
 
+    // Desktop: страницы нет (VLC), «Сейчас играет» macOS не публикуется.
+    actual fun setPageMediaSession(session: PageMediaSession?) = Unit
+
+    actual var onPageMediaSessionCommand: ((PageMediaSessionCommand) -> Unit)? = null
+
     actual fun setPlaybackRate(rate: Float) {
         val player = mediaPlayer ?: return
         runCatching {
