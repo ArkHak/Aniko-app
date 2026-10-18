@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
@@ -244,3 +245,17 @@ fun runAnikoSmokeTest(
         stopKoin()
     }
 }
+
+/**
+ * Ждёт карточку тайтла на Главной (по `contentDescription`, см. `AnixPoster`). «Продолжить
+ * смотреть» строится из истории просмотра с записью страницы в локальную БД на IO-диспетчере,
+ * поэтому карточка появляется не к первому кадру — без ожидания смоук ловит гонку.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun SkikoComposeUiTest.awaitHomeRelease(title: String) {
+    waitUntil(timeoutMillis = HOME_RELEASE_WAIT_MS) {
+        onAllNodes(hasContentDescription(title, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+}
+
+private const val HOME_RELEASE_WAIT_MS = 10_000L

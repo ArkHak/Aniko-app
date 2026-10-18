@@ -47,6 +47,7 @@ class BrowseDetailPlayEmptySourceSmokeTest {
         ) {
             onNodeWithTag(AnixTestTags.HOME_SCREEN_ROOT).assertIsDisplayed()
 
+            awaitHomeRelease("Темнее Черного")
             onNodeWithContentDescription("Темнее Черного", substring = true)
                 .performScrollTo()
                 .performClick()

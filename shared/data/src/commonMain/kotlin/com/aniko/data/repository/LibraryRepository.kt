@@ -380,6 +380,27 @@ class LibraryRepository(
      */
     fun historyPaginator(): Paginator<Release> = Paginator { page -> history(page).syncToLocalCache() }
 
+    /**
+     * «Продолжить смотреть» на Главной: личная история (`history/{page}`, от свежих к старым) без
+     * досмотренного и брошенного ([isContinueWatchingCandidate]). Раньше секция брала
+     * `discover/watching` — это общая лента «Сейчас смотрят», а не история пользователя (сверено
+     * 2026-10-15 по живому сэмплу: ни отметок просмотра, ни статусов списка, `watching_count` —
+     * число зрителей тайтла; на эмуляторе секция не совпадала со списком «Смотрю»).
+     *
+     * Признак следующей страницы берётся от исходной страницы истории: у листингов Anixart
+     * `total_page_count = 0`, и [Paged.hasNextPage] решает по пустоте страницы — страница,
+     * целиком ушедшая в фильтр, иначе оборвала бы ленту.
+     */
+    fun continueWatchingPaginator(): Paginator<Release> =
+        Paginator { page ->
+            val paged = history(page).syncToLocalCache()
+            Paged(
+                items = paged.items.filter { it.isContinueWatchingCandidate() },
+                currentPage = page,
+                totalPages = if (paged.hasNextPage) page + 2 else page + 1,
+            )
+        }
+
     // ---- Прогресс просмотра для списков (обогащение из истории) --------------------------
 
     private val watchedPositionsMutex = Mutex()
@@ -559,3 +580,15 @@ class LibraryRepository(
         private val defaultSort: () -> Int = { SORT_RECENTLY_ADDED }
     }
 }
+
+/**
+ * Тайтл истории ещё можно «продолжить»: номер последней серии не дошёл до общего числа серий и
+ * тайтл не лежит в «Просмотрено»/«Брошено». [Release.isViewed] не годится: в ответе `history` он
+ * `true` у каждой записи (сверено вживую 2026-10-15) — это «смотрел», а не «досмотрел».
+ */
+internal fun Release.isContinueWatchingCandidate(): Boolean {
+    val finishedByProgress = episodesTotal?.takeIf { it > 0 }?.let { total -> (lastViewEpisode ?: 0) >= total } ?: false
+    return !finishedByProgress && myListStatus !in FINISHED_STATUSES
+}
+
+private val FINISHED_STATUSES = setOf(ListStatus.COMPLETED, ListStatus.DROPPED)

@@ -38,7 +38,12 @@ class ReleaseApi(
                 .requireOk()
         }
 
-    /** `POST discover/watching/{page}` — «продолжить смотреть». */
+    /**
+     * `POST discover/watching/{page}` — общая лента «Сейчас смотрят» (популярное у всех
+     * пользователей), а НЕ личная история: в ответе нет ни отметок просмотра, ни статусов списка,
+     * `watching_count` — число зрителей тайтла (сверено 2026-10-15). Личное «Продолжить смотреть»
+     * строится из `history/{page}` — см. `LibraryRepository.continueWatchingPaginator`.
+     */
     suspend fun discoverWatching(page: Int): PageableResponseDto<ReleaseDto> =
         apiCall {
             client

@@ -183,6 +183,7 @@ class LibraryAddSmokeTest {
  */
 @OptIn(ExperimentalTestApi::class)
 private fun SkikoComposeUiTest.openRelease186FromHome() {
+    awaitHomeRelease(RELEASE_186_TITLE)
     onNodeWithContentDescription(RELEASE_186_TITLE, substring = true)
         .performScrollTo()
         .performClick()

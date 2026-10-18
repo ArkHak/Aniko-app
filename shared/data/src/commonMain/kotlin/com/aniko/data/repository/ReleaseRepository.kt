@@ -5,19 +5,14 @@ import com.aniko.data.api.ReleaseApi
 import com.aniko.data.api.ReleaseStreamingPlatformApi
 import com.aniko.data.api.SearchApi
 import com.aniko.data.cache.Cached
-import com.aniko.data.cache.ReleaseCacheStores
 import com.aniko.data.cache.cacheFirstFlow
-import com.aniko.data.cache.hydratePagedIds
-import com.aniko.data.cache.persistPagedReleases
 import com.aniko.data.mapper.toDomain
 import com.aniko.data.mapper.toFilterRequestDto
 import com.aniko.data.mapper.toReleaseDetails
 import com.aniko.data.paging.Paginator
-import com.aniko.database.cache.CacheKeys
 import com.aniko.database.cache.CachePolicy
 import com.aniko.database.store.ListMembershipStore
 import com.aniko.database.store.ReleaseCacheStore
-import com.aniko.database.store.ReleaseListStore
 import com.aniko.model.AnixError
 import com.aniko.model.CatalogFilter
 import com.aniko.model.InterestingBanner
@@ -40,12 +35,9 @@ class ReleaseRepository(
     private val filterApi: FilterApi,
     private val releaseStreamingPlatformApi: ReleaseStreamingPlatformApi,
     private val releaseCacheStore: ReleaseCacheStore,
-    private val releaseListStore: ReleaseListStore,
     private val listMembershipStore: ListMembershipStore,
     private val clock: Clock,
 ) {
-    private val stores = ReleaseCacheStores(releaseCacheStore, releaseListStore, listMembershipStore)
-
     suspend fun release(releaseId: Int): Release =
         releaseApi.release(releaseId, extendedMode = true).release?.toDomain()
             ?: throw AnixError.Parsing()
@@ -69,8 +61,6 @@ class ReleaseRepository(
     suspend fun streamingPlatforms(releaseId: Int): List<ReleaseStreamingPlatform> =
         releaseStreamingPlatformApi.streamingPlatforms(releaseId).content.map { it.toDomain() }
 
-    suspend fun watching(page: Int): Paged<Release> = releaseApi.discoverWatching(page).toDomain { it.toDomain() }
-
     /** `search/releases/{page}` — см. `SearchApi` про сверенную вживую форму ответа. */
     suspend fun search(
         query: String,
@@ -85,9 +75,6 @@ class ReleaseRepository(
 
     /** `POST discover/interesting` — баннеры главного экрана, без пагинации. */
     suspend fun interesting(): List<InterestingBanner> = releaseApi.discoverInteresting().content.map { it.toDomain() }
-
-    /** Готовый пагинатор для экрана «Продолжить смотреть». */
-    fun watchingPaginator(): Paginator<Release> = Paginator { page -> watching(page) }
 
     /** Готовый пагинатор для экрана поиска — новый на каждый поисковый запрос. */
     fun searchPaginator(query: String): Paginator<Release> = Paginator { page -> search(query, page) }
@@ -136,15 +123,4 @@ class ReleaseRepository(
             clock = clock,
             forceRefresh = { !listMembershipStore.isStatusKnown(releaseId) },
         )
-
-    fun observeWatching(page: Int): Flow<Cached<Paged<Release>>> {
-        val key = CacheKeys.watching(page)
-        return cacheFirstFlow(
-            local = hydratePagedIds(releaseListStore.observePage(key), releaseCacheStore),
-            stampAt = { releaseListStore.fetchedAt(key) },
-            policy = CachePolicy.CatalogListing,
-            refresh = { persistPagedReleases(key, watching(page), stores, clock.now()) },
-            clock = clock,
-        )
-    }
 }

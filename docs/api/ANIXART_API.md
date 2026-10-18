@@ -67,7 +67,7 @@ Kotlin-клиент (`shared/network`, `shared/data/.../api/*.kt`). Значен
 **`DiscoverApi`**
 - `POST discover/interesting` → `PageableResponse<Interesting>` — **не требует токена, публичный**
 - `POST discover/recommendations/{page}?previous_page=&token=` → `PageableResponse<Release>`
-- `POST discover/watching/{page}?token=` → `PageableResponse<Release>`
+- `POST discover/watching/{page}?token=` → `PageableResponse<Release>` — **общая лента «Сейчас смотрят»**, а не личная история (сверено 2026-10-15: в элементах нет `last_view_episode`/`profile_list_status`, `watching_count` — число зрителей, `total_count` ≈ 88). Личное «Продолжить смотреть» строится из `history/{page}` (там `is_viewed = true` у каждой записи — это «смотрел», а не «досмотрел»).
 - `POST discover/discussing?token=` → `PageableResponse<Release>`
 - `POST discover/comments` → `PageableResponse<ReleaseComment>`
 

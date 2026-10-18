@@ -10,8 +10,6 @@ package com.aniko.database.cache
  * каждую страницу отдельно.
  */
 object CacheKeys {
-    fun watching(page: Int): String = "watching:$page"
-
     fun myList(
         statusApiValue: Int,
         page: Int,

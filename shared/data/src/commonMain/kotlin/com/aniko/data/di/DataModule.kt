@@ -223,7 +223,6 @@ val dataModule =
                 filterApi = get(),
                 releaseStreamingPlatformApi = get(),
                 releaseCacheStore = get(),
-                releaseListStore = get(),
                 listMembershipStore = get(),
                 clock = get(),
             )

@@ -54,6 +54,7 @@ class BrowseDetailPlaySmokeTest {
             // clearAndSetSemantics{contentDescription=...} (найдено на устройстве — иначе
             // TalkBack фокусировал кликабельную карточку без имени), поэтому поиск по
             // видимому Text больше не находит узел — только по contentDescription.
+            awaitHomeRelease("Темнее Черного")
             onNodeWithContentDescription("Темнее Черного", substring = true)
                 .performScrollTo()
                 .performClick()

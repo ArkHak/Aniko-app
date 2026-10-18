@@ -3,6 +3,7 @@ package com.aniko.app.feature.home
 import androidx.lifecycle.viewModelScope
 import com.aniko.app.mvi.BaseViewModel
 import com.aniko.data.paging.Paginator
+import com.aniko.data.repository.LibraryRepository
 import com.aniko.data.repository.ReleaseRepository
 import com.aniko.data.repository.ScheduleRepository
 import com.aniko.model.AnixError
@@ -33,9 +34,12 @@ import kotlin.time.Clock
 class HomeViewModel(
     private val releaseRepository: ReleaseRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val libraryRepository: LibraryRepository,
     private val clock: Clock,
 ) : BaseViewModel<HomeState, HomeIntent, HomeEffect>(initialState = HomeState()) {
-    private val watchingPaginator = releaseRepository.watchingPaginator()
+    // Личная история без досмотренного, а не `discover/watching` (общая лента «Сейчас смотрят»),
+    // см. KDoc `LibraryRepository.continueWatchingPaginator`.
+    private val watchingPaginator = libraryRepository.continueWatchingPaginator()
 
     init {
         watchingPaginator.state
@@ -50,13 +54,26 @@ class HomeViewModel(
 
     override suspend fun handleIntent(intent: HomeIntent) {
         when (intent) {
-            HomeIntent.RetryWatching, HomeIntent.LoadMoreWatching ->
-                loadNextAndReportIfMoreFailed(watchingPaginator)
+            HomeIntent.RetryWatching, HomeIntent.LoadMoreWatching -> loadWatching()
 
             HomeIntent.RetryBanners -> loadBanners()
             HomeIntent.RetryDiscussing -> loadDiscussing()
             HomeIntent.RetryNewEpisodes -> loadNewEpisodes()
             HomeIntent.OpenRandomRelease -> openRandomRelease()
+        }
+    }
+
+    /**
+     * Страница истории может целиком уйти в фильтр «Продолжить смотреть» (всё досмотрено) —
+     * тогда секция показала бы пустоту, хотя дальше в истории есть начатое. Дочитываем до
+     * [CONTINUE_WATCHING_MAX_EMPTY_PAGES] страниц, пока не появится хоть один тайтл.
+     */
+    private suspend fun loadWatching() {
+        loadNextAndReportIfMoreFailed(watchingPaginator)
+        repeat(CONTINUE_WATCHING_MAX_EMPTY_PAGES) {
+            val page = watchingPaginator.state.value
+            if (page.items.isNotEmpty() || page.endReached || page.error != null) return
+            watchingPaginator.loadNext()
         }
     }
 
@@ -158,6 +175,9 @@ private fun Clock.todayWeekDay(): WeekDay {
     val ordinal = ((epochDay + EPOCH_DAY_ZERO_WEEKDAY_ORDINAL) % DAYS_IN_WEEK + DAYS_IN_WEEK) % DAYS_IN_WEEK
     return WeekDay.entries[ordinal.toInt()]
 }
+
+/** Сколько пустых после фильтра страниц истории дочитываем подряд (см. `loadWatching`). */
+private const val CONTINUE_WATCHING_MAX_EMPTY_PAGES = 3
 
 private const val SECONDS_PER_DAY = 86_400L
 private const val DAYS_IN_WEEK = 7L

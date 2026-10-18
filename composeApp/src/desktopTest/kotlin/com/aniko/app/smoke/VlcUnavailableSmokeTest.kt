@@ -39,6 +39,7 @@ class VlcUnavailableSmokeTest {
                 initialToken = "fake-token",
                 koinDeclaration = forceEnglishLocale(),
             ) {
+                awaitHomeRelease("Темнее Черного")
                 onNodeWithContentDescription("Темнее Черного", substring = true)
                     .performScrollTo()
                     .performClick()

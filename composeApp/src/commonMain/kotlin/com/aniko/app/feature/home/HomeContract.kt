@@ -38,6 +38,10 @@ data class SectionState<T>(
  * эндпоинт Anixart API, не привязан к конкретному экрану.
  */
 data class HomeState(
+    /**
+     * «Продолжить смотреть» — личная история просмотра без досмотренного
+     * (`LibraryRepository.continueWatchingPaginator`), а не `discover/watching` (общая лента).
+     */
     val watching: PagingState<Release> = PagingState(),
     /** Баннер-карусель топ-тайтлов — `discover/interesting`, без пагинации. */
     val banners: SectionState<InterestingBanner> = SectionState(),

@@ -29,7 +29,10 @@ val defaultFixtureRoutes: Map<String, () -> String> =
     mapOf(
         "schedule" to { ApiFixtures.schedule },
         "discover/interesting" to { ApiFixtures.discoverInteresting },
-        "discover/watching/0" to { ApiFixtures.discoverWatchingPage0 },
+        // «Продолжить смотреть» строится из истории (`history/{page}`): та же форма
+        // `PageableResponse<Release>`, что и живой сэмпл `discover/watching` — его и отдаём, чтобы
+        // смоуки по-прежнему находили на Главной тайтл 186 («Темнее Черного…»).
+        "history/0" to { ApiFixtures.discoverWatchingPage0 },
         "release/186" to { ApiFixtures.release186Extended },
         "search/releases/0" to { ApiFixtures.searchReleasesPage0NoApiVersionHeader },
         "filter/0" to { ApiFixtures.filterPage0 },

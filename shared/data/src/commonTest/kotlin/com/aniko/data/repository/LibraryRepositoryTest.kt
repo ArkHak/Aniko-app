@@ -278,6 +278,55 @@ class LibraryRepositoryTest {
         }
 
     @Test
+    fun continueWatching_keepsOnlyUnfinishedTitles() =
+        runTest {
+            val repository = fixtureByPath(mapOf("/history/0" to continueWatchingHistoryPage(hasNext = false)))
+            val paginator = repository.continueWatchingPaginator()
+
+            paginator.loadNext()
+
+            // 1 — в процессе; 2 — досмотрен по прогрессу; 3 — «Просмотрено»; 4 — is_viewed не исключает
+            // (в истории он у каждой записи, «смотрел»);
+            // 5 — без известного числа серий (0) остаётся.
+            assertEquals(
+                listOf(1, 4, 5),
+                paginator.state.value.items
+                    .map { it.id },
+            )
+            assertTrue(paginator.state.value.endReached)
+        }
+
+    @Test
+    fun continueWatching_fullyFilteredPageDoesNotEndTheFeed() =
+        runTest {
+            val finishedOnly =
+                """{"code":0,"content":[{"id":2,"title_ru":"T","episodes_total":12,""" +
+                    """"last_view_episode":{"@id":1,"releaseId":2,"position":12}}],"current_page":0,"total_page_count":0}"""
+            val repository =
+                fixtureByPath(
+                    mapOf(
+                        "/history/0" to finishedOnly,
+                        "/history/1" to continueWatchingHistoryPage(hasNext = false),
+                    ),
+                )
+            val paginator = repository.continueWatchingPaginator()
+
+            paginator.loadNext()
+            assertTrue(
+                paginator.state.value.items
+                    .isEmpty(),
+            )
+            assertEquals(false, paginator.state.value.endReached)
+
+            paginator.loadNext()
+            assertEquals(
+                listOf(1, 4, 5),
+                paginator.state.value.items
+                    .map { it.id },
+            )
+        }
+
+    @Test
     fun addHistory_happyPath_clearsQueueAfterDrain() =
         runTest {
             val fixture = fixture("/history/add/186/8/1", simpleResponse())
@@ -342,6 +391,25 @@ class LibraryRepositoryTest {
 
     private val listItemWithoutProgressJson =
         """{"id":186,"title_ru":"Тестовый релиз","episodes_total":12,"last_view_episode":null}"""
+
+    /** Страница истории с тайтлами в разных состояниях — см. `continueWatching_keepsOnlyUnfinishedTitles`. */
+    private fun continueWatchingHistoryPage(hasNext: Boolean): String {
+        fun item(
+            id: Int,
+            extra: String,
+        ) = """{"id":$id,"title_ru":"T$id",$extra}"""
+        val items =
+            listOf(
+                item(1, """"episodes_total":12,"last_view_episode":{"@id":1,"releaseId":1,"position":3}"""),
+                item(2, """"episodes_total":12,"last_view_episode":{"@id":2,"releaseId":2,"position":12}"""),
+                item(3, """"episodes_total":12,"profile_list_status":3"""),
+                item(4, """"episodes_total":12,"is_viewed":true"""),
+                item(5, """"episodes_total":0"""),
+            ).joinToString(",")
+        // hasNext: total_page_count = 0, как у живых листингов (конец ленты — по пустой странице);
+        // иначе 1 — последняя страница.
+        return """{"code":0,"content":[$items],"current_page":0,"total_page_count":${if (hasNext) 0 else 1}}"""
+    }
 
     private fun historyPageWithPosition(position: Int?): String =
         """

@@ -96,7 +96,6 @@ class FreshInstallListStatusTest {
             filterApi = FilterApi(client),
             releaseStreamingPlatformApi = ReleaseStreamingPlatformApi(client),
             releaseCacheStore = releaseCacheStore,
-            releaseListStore = releaseListStore,
             listMembershipStore = membership,
             clock = clock,
         )
