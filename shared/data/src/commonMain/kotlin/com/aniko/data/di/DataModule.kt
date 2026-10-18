@@ -38,7 +38,9 @@ import com.aniko.data.repository.NotificationRepository
 import com.aniko.data.repository.ProfileRepository
 import com.aniko.data.repository.ReleaseRepository
 import com.aniko.data.repository.ScheduleRepository
+import com.aniko.data.session.SessionScopedState
 import com.aniko.data.session.SessionStore
+import com.aniko.data.session.UserDataCleaner
 import com.aniko.data.skiptimes.PublicSkipTimesApi
 import com.aniko.data.skiptimes.SkipTimesApi
 import com.aniko.data.skiptimes.SkipTimesRepository
@@ -206,7 +208,14 @@ val dataModule =
             )
         }
 
-        single { AuthRepository(authApi = get(), sessionStore = get()) }
+        single {
+            UserDataCleaner(
+                settings = get(),
+                userDataStore = get(),
+                sessionScopedStates = listOf(SessionScopedState { get<LibraryRepository>().clearSessionState() }),
+            )
+        }
+        single { AuthRepository(authApi = get(), sessionStore = get(), userDataCleaner = get()) }
         single {
             ReleaseRepository(
                 releaseApi = get(),

@@ -5,14 +5,20 @@ import com.aniko.data.dto.SignUpResponseDto
 import com.aniko.data.mapper.toDomain
 import com.aniko.data.session.SessionState
 import com.aniko.data.session.SessionStore
+import com.aniko.data.session.UserDataCleaner
 import com.aniko.model.AnixError
 import com.aniko.model.AuthSession
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/**
+ * Вход, регистрация и выход из аккаунта. Смена аккаунта сопровождается очисткой его локальных
+ * данных через [userDataCleaner] — см. его KDoc.
+ */
 class AuthRepository(
     private val authApi: AuthApi,
     private val sessionStore: SessionStore,
+    private val userDataCleaner: UserDataCleaner,
 ) {
     /** Текущее состояние сессии, см. [SessionState] — стартует с `Loading` до [bootstrap]. */
     val sessionState: StateFlow<SessionState> = sessionStore.sessionState
@@ -34,6 +40,7 @@ class AuthRepository(
             response.profileToken?.token?.takeIf { it.isNotBlank() }
                 ?: throw AnixError.Unauthorized()
 
+        userDataCleaner.claimFor(profile.id)
         sessionStore.save(token, profile.id)
         return AuthSession(profile = profile.toDomain(), token = token)
     }
@@ -78,6 +85,7 @@ class AuthRepository(
             response.profileToken?.token?.takeIf { it.isNotBlank() }
                 ?: throw AnixError.Unauthorized()
 
+        userDataCleaner.claimFor(profile.id)
         sessionStore.save(token, profile.id)
         return AuthSession(profile = profile.toDomain(), token = token)
     }
@@ -93,7 +101,14 @@ class AuthRepository(
         hash: String,
     ): Long = authApi.resendCode(login, email, password, hash).timestampExpires
 
-    suspend fun signOut() = sessionStore.clear()
+    /**
+     * Выход по воле пользователя: сбрасывает сессию, затем стирает данные аккаунта. Неотправленные
+     * офлайн-правки при этом теряются — отправлять их после выхода уже нечем.
+     */
+    suspend fun signOut() {
+        sessionStore.clear()
+        userDataCleaner.clear()
+    }
 }
 
 /**

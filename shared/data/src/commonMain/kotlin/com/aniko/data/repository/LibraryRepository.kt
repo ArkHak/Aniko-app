@@ -112,6 +112,15 @@ class LibraryRepository(
      */
     val locallyEditedReleases: StateFlow<List<ReleaseId>> = locallyEditedReleasesState.asStateFlow()
 
+    /**
+     * Смена аккаунта (`UserDataCleaner`): правки и прогресс из истории прошлого аккаунта к новому
+     * не относятся.
+     */
+    fun clearSessionState() {
+        locallyEditedReleasesState.value = emptyList()
+        watchedPositionsCache = null
+    }
+
     /** Атомарно (`update`): пометки приходят из разных корутин — карточка, «Мои списки», поиск. */
     private fun markLocallyEdited(releaseId: ReleaseId) {
         locallyEditedReleasesState.update { current -> listOf(releaseId) + (current - releaseId) }

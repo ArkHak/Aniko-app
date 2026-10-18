@@ -11,7 +11,9 @@ import com.aniko.database.store.SqlDelightListMembershipStore
 import com.aniko.database.store.SqlDelightReleaseCacheStore
 import com.aniko.database.store.SqlDelightReleaseListStore
 import com.aniko.database.store.SqlDelightSyncQueueStore
+import com.aniko.database.store.SqlDelightUserDataStore
 import com.aniko.database.store.SyncQueueStore
+import com.aniko.database.store.UserDataStore
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -32,4 +34,5 @@ val databaseModule =
         single<ListMembershipStore> { SqlDelightListMembershipStore(get(), get(named("io"))) }
         single<EpisodeProgressStore> { SqlDelightEpisodeProgressStore(get(), get(named("io"))) }
         single<SyncQueueStore> { SqlDelightSyncQueueStore(get(), get(named("io"))) }
+        single<UserDataStore> { SqlDelightUserDataStore(get(), get(named("io"))) }
     }
