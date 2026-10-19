@@ -12,6 +12,7 @@ import com.aniko.database.sync.SyncOperation
 import com.aniko.database.sync.SyncOperationKind
 import com.aniko.model.ListStatus
 import com.aniko.network.AnixJson
+import com.aniko.network.TokenProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -79,6 +80,7 @@ class SyncQueuePlannerTest {
         clock: Clock,
         membership: ListMembershipStore = FakeListMembershipStore(),
         progress: EpisodeProgressStore = FakeEpisodeProgressStore(),
+        tokenProvider: TokenProvider = TokenProvider { "token" },
     ): SyncQueueWorker =
         SyncQueueWorker(
             queue = queue,
@@ -88,6 +90,7 @@ class SyncQueuePlannerTest {
             favoriteApi = FavoriteApi(client),
             historyApi = HistoryApi(client),
             episodeApi = EpisodeApi(client),
+            tokenProvider = tokenProvider,
             clock = clock,
         )
 
@@ -487,5 +490,21 @@ class SyncQueuePlannerTest {
             assertEquals(false, pending.boolArg)
             assertEquals(0, pending.attemptCount)
             assertEquals(null, pending.nextAttemptAt)
+        }
+
+    @Test
+    fun drain_withoutSession_sendsNothing_andKeepsQueue() =
+        runTest {
+            val queue = FakeSyncQueueStore()
+            queue.enqueue(favoriteOp(releaseId = 1, want = true))
+            val calls = mutableListOf<String>()
+            val client = mockClient(calls, emptyMap())
+
+            // Пользователь вышел (или сессия сброшена по 401) — на экране входа сеть вернулась.
+            val result = worker(queue, client, FakeClock(now), tokenProvider = TokenProvider.Anonymous).drain()
+
+            assertEquals(SyncQueueWorker.DrainResult.Idle, result)
+            assertEquals(emptyList(), calls)
+            assertEquals(1, queue.snapshot().size)
         }
 }

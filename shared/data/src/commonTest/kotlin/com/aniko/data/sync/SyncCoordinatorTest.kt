@@ -15,6 +15,7 @@ import com.aniko.data.session.FakeSecureTokenStorage
 import com.aniko.data.session.SessionStore
 import com.aniko.database.store.SyncQueueStore
 import com.aniko.database.sync.SyncOperation
+import com.aniko.network.TokenProvider
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -65,6 +66,7 @@ class SyncCoordinatorTest {
             favoriteApi = FavoriteApi(client),
             historyApi = HistoryApi(client),
             episodeApi = EpisodeApi(client),
+            tokenProvider = TokenProvider { "token" },
             clock = FakeClock(Instant.fromEpochMilliseconds(0)),
         )
     }

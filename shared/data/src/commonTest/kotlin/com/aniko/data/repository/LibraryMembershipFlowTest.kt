@@ -17,6 +17,7 @@ import com.aniko.model.ListMembership
 import com.aniko.model.ListStatus
 import com.aniko.model.ReleaseId
 import com.aniko.network.AnixJson
+import com.aniko.network.TokenProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -121,6 +122,7 @@ class LibraryMembershipFlowTest {
                         favoriteApi = FavoriteApi(httpClient),
                         historyApi = HistoryApi(httpClient),
                         episodeApi = EpisodeApi(httpClient),
+                        tokenProvider = TokenProvider { "token" },
                         clock = FakeClock(now),
                     ),
                 clock = FakeClock(now),

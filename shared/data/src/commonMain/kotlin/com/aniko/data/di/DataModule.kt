@@ -187,6 +187,7 @@ val dataModule =
                 favoriteApi = get(),
                 historyApi = get(),
                 episodeApi = get(),
+                tokenProvider = get(),
                 clock = get(),
             )
         }
@@ -214,7 +215,13 @@ val dataModule =
             UserDataCleaner(
                 settings = get(),
                 userDataStore = get(),
-                sessionScopedStates = listOf(SessionScopedState { get<LibraryRepository>().clearSessionState() }),
+                sessionScopedStates =
+                    listOf(
+                        SessionScopedState { get<LibraryRepository>().clearSessionState() },
+                        // Курсор поллинга уведомлений (P18.T2): иначе следующий аккаунт на этом
+                        // устройстве не отработал бы «первый запуск» и получил бы чужие счётчики.
+                        SessionScopedState { get<NotificationSyncStore>().clear() },
+                    ),
             )
         }
         single { AuthRepository(authApi = get(), sessionStore = get(), userDataCleaner = get()) }

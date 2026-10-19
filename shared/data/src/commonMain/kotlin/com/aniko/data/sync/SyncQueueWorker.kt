@@ -11,6 +11,7 @@ import com.aniko.database.sync.SyncOperation
 import com.aniko.database.sync.SyncOperationKind
 import com.aniko.model.AnixError
 import com.aniko.model.ListStatus
+import com.aniko.network.TokenProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -137,6 +138,7 @@ private sealed interface Outcome {
  *    не известно — считаем операцию тривиально выполненной (цель "не числиться в списке" уже
  *    достигнута) и убираем её из очереди без сетевого вызова.
  *
+ * @param tokenProvider текущая сессия: без токена [drain] ничего не отправляет.
  * @param clock источник времени — параметр, а не `Clock.System` напрямую, чтобы тесты могли
  * подставить фиксированное/управляемое время (тот же приём, что и в `cacheFirstFlow`).
  *
@@ -157,6 +159,7 @@ class SyncQueueWorker(
     private val favoriteApi: FavoriteApi,
     private val historyApi: HistoryApi,
     private val episodeApi: EpisodeApi,
+    private val tokenProvider: TokenProvider,
     private val clock: Clock,
 ) {
     /** Результат одного прохода [drain]. */
@@ -195,7 +198,11 @@ class SyncQueueWorker(
      */
     suspend fun drain(): DrainResult =
         drainMutex.withLock {
-            val dueOperations = queue.dueOperations(clock.now())
+            // Без входа отправлять нечего и некому (P18.T2): запрос без токена получил бы 401, а
+            // `SessionStore.onUnauthorized` показал бы снекбар «сессия истекла» прямо на экране
+            // входа. Операции остаются в очереди — после входа того же пользователя уйдут обычным путём.
+            val dueOperations =
+                if (tokenProvider.token() == null) emptyList() else queue.dueOperations(clock.now())
 
             var minRetryAfter: Duration? = null
             for (operation in dueOperations) {

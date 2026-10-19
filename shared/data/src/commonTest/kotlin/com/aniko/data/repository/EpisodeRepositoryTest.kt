@@ -12,6 +12,7 @@ import com.aniko.data.sync.SyncQueueWorker
 import com.aniko.model.AnixError
 import com.aniko.model.VideoHost
 import com.aniko.network.AnixJson
+import com.aniko.network.TokenProvider
 import com.aniko.player.PlaybackSource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -114,6 +115,7 @@ class EpisodeRepositoryTest {
                 favoriteApi = FavoriteApi(httpClient),
                 historyApi = HistoryApi(httpClient),
                 episodeApi = EpisodeApi(httpClient),
+                tokenProvider = TokenProvider { "token" },
                 clock = clock,
             )
         val repository =
@@ -192,6 +194,7 @@ class EpisodeRepositoryTest {
                 favoriteApi = FavoriteApi(httpClient),
                 historyApi = HistoryApi(httpClient),
                 episodeApi = EpisodeApi(httpClient),
+                tokenProvider = TokenProvider { "token" },
                 clock = clock,
             )
 

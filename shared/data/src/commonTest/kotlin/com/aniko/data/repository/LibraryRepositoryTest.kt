@@ -14,6 +14,7 @@ import com.aniko.data.sync.SyncQueueWorker
 import com.aniko.model.AnixError
 import com.aniko.model.ListStatus
 import com.aniko.network.AnixJson
+import com.aniko.network.TokenProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -115,6 +116,7 @@ class LibraryRepositoryTest {
                 favoriteApi = FavoriteApi(httpClient),
                 historyApi = HistoryApi(httpClient),
                 episodeApi = EpisodeApi(httpClient),
+                tokenProvider = TokenProvider { "token" },
                 clock = FakeClock(now),
             )
         val repository =
@@ -374,6 +376,7 @@ class LibraryRepositoryTest {
                 favoriteApi = FavoriteApi(httpClient),
                 historyApi = HistoryApi(httpClient),
                 episodeApi = EpisodeApi(httpClient),
+                tokenProvider = TokenProvider { "token" },
                 clock = FakeClock(now),
             )
         return LibraryRepository(
@@ -486,6 +489,7 @@ class LibraryRepositoryTest {
                             favoriteApi = FavoriteApi(httpClient),
                             historyApi = HistoryApi(httpClient),
                             episodeApi = EpisodeApi(httpClient),
+                            tokenProvider = TokenProvider { "token" },
                             clock = FakeClock(now),
                         ),
                     clock = FakeClock(now),
