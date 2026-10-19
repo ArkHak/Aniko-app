@@ -1,0 +1,71 @@
+# Счётчик скачиваний для README: раз в сутки, после публикации релиза и вручную.
+#
+# Скрипт `.github/scripts/download_stats.py` берёт счётчики ассетов релизов через GitHub API и
+# дописывает строку в `downloads.csv`, затем рисует SVG-графики и JSON для бейджа shields.io.
+# Данные живут в отдельной ветке `stats` (orphan, создаётся при первом запуске); README ссылается
+# на них через raw.githubusercontent.com/ArkHak/Aniko-app/stats/….
+#
+# Работает только в публичном ArkHak/Aniko-app: в приватном репозитории разработки job пропускается.
+name: Download stats
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    if: github.repository == 'ArkHak/Aniko-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Скрипт всегда берётся из ветки по умолчанию, даже если запуск пришёл от тега релиза.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Check out stats branch
+        run: |
+          set +e
+          git ls-remote --exit-code --heads origin stats >/dev/null
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            git fetch --no-tags --depth=1 origin +refs/heads/stats:refs/remotes/origin/stats
+            git worktree add -B stats stats-data origin/stats
+          elif [ "$code" -eq 2 ]; then
+            echo "Ветки stats нет — создаю orphan-ветку"
+            git worktree add --detach stats-data
+            git -C stats-data checkout --orphan stats
+            git -C stats-data rm -rf --quiet .
+          else
+            echo "::error::git ls-remote завершился с кодом $code — останавливаю запуск"
+            exit "$code"
+          fi
+
+      - name: Update counters and charts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/download_stats.py --repo "$GITHUB_REPOSITORY" --out-dir stats-data
+
+      - name: Commit and push
+        working-directory: stats-data
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --quiet -m "chore: update download stats $(date -u +%F)"
+          git push origin HEAD:refs/heads/stats

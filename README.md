@@ -10,6 +10,7 @@
 <br/>
 
 [![Релиз](https://img.shields.io/badge/релиз-v0.4.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.4.0)
+[![Установки](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-ru.json&style=for-the-badge)](#-скачивания)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
 [![Платформы](https://img.shields.io/badge/iOS%20·%20Android%20·%20macOS-0A0C12?style=for-the-badge)](#-скачать)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -294,6 +295,15 @@ Aniko уже стоит и подписана другим ключом — сн
 Проверьте интернет и доступность сервиса Anixart с вашей сети. Aniko не содержит VPN, прокси и
 средств обхода блокировок (см. [правовую информацию](#-правовая-информация)).
 </details>
+
+## 📈 Скачивания
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ArkHak/Aniko-app/stats/downloads-ru-dark.svg" />
+  <img src="https://raw.githubusercontent.com/ArkHak/Aniko-app/stats/downloads-ru-light.svg" width="800" alt="График установок и обновлений Aniko" />
+</picture>
+
+<sub>Число примерное: оно считается по скачиваниям файлов из Releases и обновляется раз в сутки.</sub>
 
 ## 💬 Поддержка
 

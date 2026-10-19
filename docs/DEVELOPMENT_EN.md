@@ -150,6 +150,18 @@ Otherwise auto-update skips the platform or refuses to install the file:
   tables, links and markup); everything else stays on the release page.
 - The app version (`anikoAppVersion`) must equal the tag; the Android `versionCode` must strictly increase.
 
+### Download counter
+
+`.github/workflows/download-stats.yml` runs daily, after a release is published and on demand: it collects asset
+download counts via the GitHub API (`.github/scripts/download_stats.py`, Python standard library only) and draws the
+README chart and badge. It runs only in the public `ArkHak/Aniko-app`. Data (`downloads.csv`, light/dark SVGs for both
+languages, a shields.io endpoint JSON) lives on the orphan `stats` branch.
+
+The formula follows the auto-update download order: `SHA256SUMS.txt` first, then the platform file; iOS only opens
+the release page. Per published release: `installs = max(0, apk + dmg − SHA256SUMS) + ipa`,
+`updates = min(SHA256SUMS, apk + dmg)`. Totals are cumulative and never decrease. If the update flow or asset names
+change, update the script. The number is approximate; the error sources are listed in the script docstring.
+
 ## Tests & quality
 
 ```bash

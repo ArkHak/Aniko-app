@@ -10,6 +10,7 @@ for iPhone, Android and Mac — one Kotlin Multiplatform codebase
 <br/>
 
 [![Release](https://img.shields.io/badge/release-v0.4.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.4.0)
+[![Installs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-en.json&style=for-the-badge)](#-downloads)
 [![License](https://img.shields.io/badge/license-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
 [![Platforms](https://img.shields.io/badge/iOS%20·%20Android%20·%20macOS-0A0C12?style=for-the-badge)](#-download)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -294,6 +295,15 @@ in the official client). Aniko shows links to legal streaming platforms instead.
 Check your internet connection and whether the Anixart service is reachable from your network. Aniko
 contains no VPN, proxy or other circumvention tools (see [Legal](#-legal)).
 </details>
+
+## 📈 Downloads
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ArkHak/Aniko-app/stats/downloads-en-dark.svg" />
+  <img src="https://raw.githubusercontent.com/ArkHak/Aniko-app/stats/downloads-en-light.svg" width="800" alt="Aniko installs and updates chart" />
+</picture>
+
+<sub>The number is approximate: it is based on file downloads from Releases and updates once a day.</sub>
 
 ## 💬 Support
 
