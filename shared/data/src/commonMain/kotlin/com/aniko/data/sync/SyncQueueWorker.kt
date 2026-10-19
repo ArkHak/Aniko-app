@@ -12,6 +12,8 @@ import com.aniko.database.sync.SyncOperationKind
 import com.aniko.model.AnixError
 import com.aniko.model.ListStatus
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -178,27 +180,38 @@ class SyncQueueWorker(
     }
 
     /**
-     * Один проход по очереди. См. class-level KDoc про порядок обработки и про то, что
-     * коалесцирование по `entityKey` — забота стора, не этого метода.
+     * Проходы [drain] строго по одному (P18.T4): его зовут параллельно `SyncCoordinator`,
+     * `LibraryRepository` и `EpisodeRepository`, и без взаимного исключения два прохода читали
+     * одну и ту же операцию и отправляли её дважды. Воркер — Koin-`single`, поэтому мьютекс на
+     * экземпляре и есть глобальный.
      */
-    suspend fun drain(): DrainResult {
-        val dueOperations = queue.dueOperations(clock.now())
+    private val drainMutex = Mutex()
 
-        var minRetryAfter: Duration? = null
-        for (operation in dueOperations) {
-            when (val result = handle(operation)) {
-                HandleResult.Handled -> Unit
-                is HandleResult.Retryable -> minRetryAfter = earliestOf(minRetryAfter, result.retryAfter)
-                HandleResult.Unauthorized -> return DrainResult.Unauthorized
+    /**
+     * Один проход по очереди. См. class-level KDoc про порядок обработки и про то, что
+     * коалесцирование по `entityKey` — забота стора, не этого метода. Параллельный вызов ждёт
+     * окончания текущего прохода и затем делает свой — так операция, поставленная в очередь
+     * во время прохода, не остаётся неотправленной до следующего триггера.
+     */
+    suspend fun drain(): DrainResult =
+        drainMutex.withLock {
+            val dueOperations = queue.dueOperations(clock.now())
+
+            var minRetryAfter: Duration? = null
+            for (operation in dueOperations) {
+                when (val result = handle(operation)) {
+                    HandleResult.Handled -> Unit
+                    is HandleResult.Retryable -> minRetryAfter = earliestOf(minRetryAfter, result.retryAfter)
+                    HandleResult.Unauthorized -> return DrainResult.Unauthorized
+                }
+            }
+
+            when {
+                dueOperations.isEmpty() -> DrainResult.Idle
+                minRetryAfter != null -> DrainResult.Backoff(minRetryAfter)
+                else -> DrainResult.Completed
             }
         }
-
-        return when {
-            dueOperations.isEmpty() -> DrainResult.Idle
-            minRetryAfter != null -> DrainResult.Backoff(minRetryAfter)
-            else -> DrainResult.Completed
-        }
-    }
 
     /** Итог обработки одной операции — сворачивает [Outcome] + [classify] в решение для [drain]. */
     private sealed interface HandleResult {
@@ -214,18 +227,18 @@ class SyncQueueWorker(
     private suspend fun handle(operation: SyncOperation): HandleResult =
         when (val outcome = process(operation)) {
             Outcome.Success -> {
-                queue.remove(operation.id)
+                queue.remove(operation)
                 HandleResult.Handled
             }
             is Outcome.Invalid -> {
-                queue.remove(operation.id)
+                queue.remove(operation)
                 HandleResult.Handled
             }
             is Outcome.Failure ->
                 when (classify(outcome.error)) {
                     ErrorClassification.UNAUTHORIZED -> HandleResult.Unauthorized
                     ErrorClassification.PERMANENT -> {
-                        queue.remove(operation.id)
+                        queue.remove(operation)
                         HandleResult.Handled
                     }
                     ErrorClassification.RETRYABLE ->
@@ -308,7 +321,7 @@ private suspend fun recordRetry(
 ): Duration {
     val retryAfter = backoffFor(operation.attemptCount)
     queue.recordAttempt(
-        id = operation.id,
+        operation = operation,
         nextAttemptAt = clock.now() + retryAfter,
         lastError = error.message,
     )

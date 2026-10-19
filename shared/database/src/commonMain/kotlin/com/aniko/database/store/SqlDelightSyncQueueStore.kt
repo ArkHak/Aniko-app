@@ -56,7 +56,7 @@ class SqlDelightSyncQueueStore(
         }
 
     override suspend fun recordAttempt(
-        id: Long,
+        operation: SyncOperation,
         nextAttemptAt: Instant?,
         lastError: String?,
     ) {
@@ -64,14 +64,18 @@ class SqlDelightSyncQueueStore(
             database.syncQueueQueries.recordAttempt(
                 next_attempt_at = nextAttemptAt?.toEpochMilliseconds(),
                 last_error = lastError,
-                id = id,
+                id = operation.id,
+                updated_at = operation.updatedAt.toEpochMilliseconds(),
             )
         }
     }
 
-    override suspend fun remove(id: Long) {
+    override suspend fun remove(operation: SyncOperation) {
         withContext(dispatcher) {
-            database.syncQueueQueries.remove(id)
+            database.syncQueueQueries.remove(
+                id = operation.id,
+                updated_at = operation.updatedAt.toEpochMilliseconds(),
+            )
         }
     }
 }

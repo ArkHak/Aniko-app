@@ -15,8 +15,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
- * `syncOperation` (P4.T6) — коалесcинг по `entity_key` (`ON CONFLICT`, см. KDoc `SyncQueue.sq`) и
- * фильтрация/сортировка [SqlDelightSyncQueueStore.dueOperations].
+ * `syncOperation` (P4.T6) — коалесcинг по `entity_key` (см. KDoc `SyncQueue.sq`), фильтрация/сортировка
+ * [SqlDelightSyncQueueStore.dueOperations] и удаление/backoff только той версии операции, что была
+ * прочитана (P18.T4).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncQueueStoreTest {
@@ -37,6 +38,8 @@ class SyncQueueStoreTest {
         createdAt = Instant.fromEpochMilliseconds(createdAt),
         updatedAt = Instant.fromEpochMilliseconds(createdAt),
     )
+
+    private suspend fun stored(id: Long): SyncOperation = store.observePending().first().single { it.id == id }
 
     @Test
     fun enqueue_sameEntityKeyFourTimes_coalescesIntoOneOperation() =
@@ -76,7 +79,7 @@ class SyncQueueStoreTest {
     fun enqueue_sameEntityKey_resetsBackoffAfterFailedAttempt() =
         runTest {
             val id = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
-            store.recordAttempt(id, Instant.fromEpochMilliseconds(50_000L), "boom")
+            store.recordAttempt(stored(id), Instant.fromEpochMilliseconds(50_000L), "boom")
 
             store.enqueue(favoriteOp(releaseId = 1, boolArg = false, createdAt = 2_000L))
 
@@ -91,7 +94,7 @@ class SyncQueueStoreTest {
         runTest {
             val readyId = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
             val backedOffId = store.enqueue(favoriteOp(releaseId = 2, boolArg = true, createdAt = 1_100L))
-            store.recordAttempt(backedOffId, Instant.fromEpochMilliseconds(100_000L), "boom")
+            store.recordAttempt(stored(backedOffId), Instant.fromEpochMilliseconds(100_000L), "boom")
 
             val due = store.dueOperations(Instant.fromEpochMilliseconds(10_000L))
 
@@ -103,7 +106,7 @@ class SyncQueueStoreTest {
         runTest {
             val firstId = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
             val secondId = store.enqueue(favoriteOp(releaseId = 2, boolArg = true, createdAt = 1_100L))
-            store.recordAttempt(firstId, Instant.fromEpochMilliseconds(2_000L), "boom")
+            store.recordAttempt(stored(firstId), Instant.fromEpochMilliseconds(2_000L), "boom")
 
             val due = store.dueOperations(Instant.fromEpochMilliseconds(5_000L))
 
@@ -116,9 +119,39 @@ class SyncQueueStoreTest {
         runTest {
             val id = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
 
-            store.remove(id)
+            store.remove(stored(id))
 
             assertEquals(emptyList(), store.observePending().first())
             assertEquals(emptyList(), store.dueOperations(Instant.fromEpochMilliseconds(1_000L)))
+        }
+
+    @Test
+    fun remove_staleVersion_keepsOperationCoalescedAfterRead() =
+        runTest {
+            val id = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
+            val sent = stored(id)
+            // Пока «включить избранное» летело на сервер, пользователь его выключил.
+            store.enqueue(favoriteOp(releaseId = 1, boolArg = false, createdAt = 2_000L))
+
+            store.remove(sent)
+
+            val op = store.observePending().first().single()
+            assertEquals(id, op.id)
+            assertEquals(false, op.boolArg)
+        }
+
+    @Test
+    fun recordAttempt_staleVersion_doesNotBackOffNewIntent() =
+        runTest {
+            val id = store.enqueue(favoriteOp(releaseId = 1, boolArg = true, createdAt = 1_000L))
+            val sent = stored(id)
+            store.enqueue(favoriteOp(releaseId = 1, boolArg = false, createdAt = 2_000L))
+
+            store.recordAttempt(sent, Instant.fromEpochMilliseconds(50_000L), "boom")
+
+            val op = store.observePending().first().single()
+            assertEquals(0, op.attemptCount)
+            assertEquals(null, op.nextAttemptAt)
+            assertEquals(null, op.lastError)
         }
 }

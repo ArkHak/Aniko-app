@@ -14,17 +14,28 @@ import com.aniko.model.ListStatus
 import com.aniko.network.AnixJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -33,7 +44,7 @@ import kotlin.time.Instant
  * (маршрутизация по `request.url.encodedPath`, `expectSuccess = true`, чтобы non-2xx статусы
  * прилетали как исключения ktor так же, как в проде через `AnixHttpClient`).
  *
- * [FakeSyncQueueStore] воспроизводит семантику `ON CONFLICT(entity_key)` реальной SQL-таблицы
+ * [FakeSyncQueueStore] воспроизводит семантику коалесцинга по `entity_key` реальной SQL-таблицы
  * (трек A) — см. её собственный KDoc.
  */
 class SyncQueuePlannerTest {
@@ -84,6 +95,7 @@ class SyncQueuePlannerTest {
         releaseId: Int,
         want: Boolean,
         entityKey: String = "favorite:$releaseId",
+        updatedAt: Instant = now,
     ): SyncOperation =
         SyncOperation(
             id = 0,
@@ -92,7 +104,7 @@ class SyncQueuePlannerTest {
             releaseId = releaseId,
             boolArg = want,
             createdAt = now,
-            updatedAt = now,
+            updatedAt = updatedAt,
         )
 
     private fun listSetStatusOp(
@@ -378,5 +390,102 @@ class SyncQueuePlannerTest {
             val result = worker(queue, client, FakeClock(now)).drain()
 
             assertEquals(SyncQueueWorker.DrainResult.Idle, result)
+        }
+
+    /**
+     * Клиент, чей MockEngine работает на планировщике теста — `runCurrent()` детерминированно
+     * доводит оба параллельных прохода до точки ожидания, без реальных задержек.
+     */
+    private fun TestScope.scriptedClient(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData): HttpClient {
+        val engine =
+            MockEngine(
+                MockEngineConfig().apply {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler(handler)
+                },
+            )
+        return HttpClient(engine) {
+            expectSuccess = true
+            install(ContentNegotiation) { json(AnixJson) }
+        }
+    }
+
+    private fun MockRequestHandleScope.json(
+        body: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ): HttpResponseData = respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+
+    @OptIn(ExperimentalCoroutinesApi::class) // runCurrent
+    @Test
+    fun drain_concurrentPasses_sendEachOperationOnce() =
+        runTest {
+            val queue = FakeSyncQueueStore()
+            queue.enqueue(favoriteOp(releaseId = 1, want = true))
+            val calls = mutableListOf<String>()
+            val responseGate = CompletableDeferred<Unit>()
+            val client =
+                scriptedClient { request ->
+                    calls += request.url.encodedPath
+                    responseGate.await()
+                    json(simpleResponse())
+                }
+            val worker = worker(queue, client, FakeClock(now))
+
+            // SyncCoordinator и репозиторий дёрнули drain() одновременно.
+            val first = async { worker.drain() }
+            val second = async { worker.drain() }
+            runCurrent()
+            responseGate.complete(Unit)
+
+            assertEquals(SyncQueueWorker.DrainResult.Completed, first.await())
+            assertEquals(SyncQueueWorker.DrainResult.Idle, second.await())
+            assertEquals(listOf("/favorite/add/1"), calls)
+            assertTrue(queue.snapshot().isEmpty())
+        }
+
+    @Test
+    fun drain_intentChangedWhileSending_keepsNewIntent_andSendsItNextPass() =
+        runTest {
+            val queue = FakeSyncQueueStore()
+            queue.enqueue(favoriteOp(releaseId = 1, want = true))
+            val calls = mutableListOf<String>()
+            val client =
+                scriptedClient { request ->
+                    calls += request.url.encodedPath
+                    if (request.url.encodedPath == "/favorite/add/1") {
+                        // Пользователь выключил избранное, пока «включить» было в полёте.
+                        queue.enqueue(favoriteOp(releaseId = 1, want = false, updatedAt = now + 1.seconds))
+                    }
+                    json(simpleResponse())
+                }
+            val worker = worker(queue, client, FakeClock(now))
+
+            worker.drain()
+
+            assertEquals(false, queue.snapshot().single().boolArg)
+
+            worker.drain()
+
+            assertEquals(listOf("/favorite/add/1", "/favorite/delete/1"), calls)
+            assertTrue(queue.snapshot().isEmpty())
+        }
+
+    @Test
+    fun drain_retryableFailureWhileIntentChanged_doesNotBackOffNewIntent() =
+        runTest {
+            val queue = FakeSyncQueueStore()
+            queue.enqueue(favoriteOp(releaseId = 1, want = true))
+            val client =
+                scriptedClient {
+                    queue.enqueue(favoriteOp(releaseId = 1, want = false, updatedAt = now + 1.seconds))
+                    json("Server Error", HttpStatusCode.InternalServerError)
+                }
+
+            worker(queue, client, FakeClock(now)).drain()
+
+            val pending = queue.snapshot().single()
+            assertEquals(false, pending.boolArg)
+            assertEquals(0, pending.attemptCount)
+            assertEquals(null, pending.nextAttemptAt)
         }
 }

@@ -24,13 +24,21 @@ interface SyncQueueStore {
     /** Операции, чей backoff (см. [SyncOperation.nextAttemptAt]) уже истёк к моменту [now]. */
     suspend fun dueOperations(now: Instant): List<SyncOperation>
 
-    /** Фиксирует неудачную попытку отправки: инкремент счётчика, новый backoff, текст ошибки. */
+    /**
+     * Фиксирует неудачную попытку отправки [operation]: инкремент счётчика, новый backoff, текст
+     * ошибки. Ничего не делает, если запись с тем же id с момента чтения перезаписана [enqueue]
+     * (другой [SyncOperation.updatedAt]) — новое намерение пользователя не наследует backoff старого.
+     */
     suspend fun recordAttempt(
-        id: Long,
+        operation: SyncOperation,
         nextAttemptAt: Instant?,
         lastError: String?,
     )
 
-    /** Операция успешно отправлена — убрать из очереди. */
-    suspend fun remove(id: Long)
+    /**
+     * Операция отправлена (или отклонена окончательно) — убрать её из очереди. Удаляется только
+     * ровно эта версия: если пока шёл запрос, [enqueue] перезаписал запись с тем же id новым
+     * намерением, оно остаётся в очереди и уйдёт следующим проходом.
+     */
+    suspend fun remove(operation: SyncOperation)
 }

@@ -10,7 +10,7 @@ import kotlin.time.Instant
 /**
  * In-memory [SyncQueueStore] для тестов трека C, по образцу [FakeSecureTokenStorage][com.aniko.data.session.FakeSecureTokenStorage].
  *
- * Воспроизводит реальную семантику `ON CONFLICT(entity_key)` SQL-реализации (трек A, вне зоны
+ * Воспроизводит реальную семантику коалесцинга по `entity_key` SQL-реализации (трек A, вне зоны
  * этого фейка): [enqueue] с уже занятым [SyncOperation.entityKey] заменяет содержимое
  * существующей записи, но сохраняет её исходный [SyncOperation.id] — то есть её позицию в
  * FIFO-порядке. Порядок в [dueOperations]/[observePending] — порядок вставки НОВЫХ id
@@ -40,11 +40,12 @@ class FakeSyncQueueStore : SyncQueueStore {
             }.toList()
 
     override suspend fun recordAttempt(
-        id: Long,
+        operation: SyncOperation,
         nextAttemptAt: Instant?,
         lastError: String?,
     ) {
-        val current = operations[id] ?: return
+        val id = operation.id
+        val current = operations[id]?.takeIf { it.updatedAt == operation.updatedAt } ?: return
         operations[id] =
             current.copy(
                 attemptCount = current.attemptCount + 1,
@@ -54,8 +55,9 @@ class FakeSyncQueueStore : SyncQueueStore {
         publish()
     }
 
-    override suspend fun remove(id: Long) {
-        operations.remove(id)
+    override suspend fun remove(operation: SyncOperation) {
+        if (operations[operation.id]?.updatedAt != operation.updatedAt) return
+        operations.remove(operation.id)
         publish()
     }
 

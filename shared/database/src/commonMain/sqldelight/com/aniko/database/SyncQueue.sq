@@ -59,11 +59,15 @@ SELECT * FROM syncOperation ORDER BY id ASC;
 selectDue:
 SELECT * FROM syncOperation WHERE next_attempt_at IS NULL OR next_attempt_at <= ? ORDER BY id ASC;
 
+-- recordAttempt/remove трогают строку, только если она не перезаписана коалесцингом после чтения
+-- (P18.T4): enqueue сохраняет id, но меняет updated_at — иначе ответ на СТАРОЕ намерение удалял
+-- бы или откладывал backoff'ом новое («включил → выключил избранное» = на сервере включено).
 recordAttempt:
-UPDATE syncOperation SET attempt_count = attempt_count + 1, next_attempt_at = ?, last_error = ? WHERE id = ?;
+UPDATE syncOperation SET attempt_count = attempt_count + 1, next_attempt_at = ?, last_error = ?
+WHERE id = ? AND updated_at = ?;
 
 remove:
-DELETE FROM syncOperation WHERE id = ?;
+DELETE FROM syncOperation WHERE id = ? AND updated_at = ?;
 
 countPending:
 SELECT count(*) FROM syncOperation;
