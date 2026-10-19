@@ -24,27 +24,23 @@ CREATE TABLE listMembership (
 -- (NULL-таймстамп в базе = ещё не было записи, новое значение всегда побеждает). Единый метод и
 -- для локальных оптимистичных правок, и для значений, пришедших с сервера (ReleaseDto) — вызывающая
 -- сторона (репозиторий) сама решает, какой updatedAt передать в каждом случае.
-setStatus:
-INSERT INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
-VALUES (?, ?, ?, 0, NULL)
-ON CONFLICT(release_id) DO UPDATE SET
-    status = CASE
-        WHEN listMembership.status_updated_at IS NULL OR excluded.status_updated_at >= listMembership.status_updated_at
-        THEN excluded.status ELSE listMembership.status END,
-    status_updated_at = CASE
-        WHEN listMembership.status_updated_at IS NULL OR excluded.status_updated_at >= listMembership.status_updated_at
-        THEN excluded.status_updated_at ELSE listMembership.status_updated_at END;
+-- Upsert без `ON CONFLICT … DO UPDATE` (SQLite ≥ 3.24 нет на Android 8–10, P18.T1, см.
+-- aniko.kmp.sqldelight.gradle.kts): группа INSERT OR IGNORE + UPDATE выполняется одной транзакцией.
+setStatus {
+    INSERT OR IGNORE INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
+    VALUES (:release_id, :status, :status_updated_at, 0, NULL);
+    UPDATE listMembership SET status = :status, status_updated_at = :status_updated_at
+    WHERE release_id = :release_id
+      AND (status_updated_at IS NULL OR :status_updated_at >= status_updated_at);
+}
 
-setFavorite:
-INSERT INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
-VALUES (?, NULL, NULL, ?, ?)
-ON CONFLICT(release_id) DO UPDATE SET
-    is_favorite = CASE
-        WHEN listMembership.favorite_updated_at IS NULL OR excluded.favorite_updated_at >= listMembership.favorite_updated_at
-        THEN excluded.is_favorite ELSE listMembership.is_favorite END,
-    favorite_updated_at = CASE
-        WHEN listMembership.favorite_updated_at IS NULL OR excluded.favorite_updated_at >= listMembership.favorite_updated_at
-        THEN excluded.favorite_updated_at ELSE listMembership.favorite_updated_at END;
+setFavorite {
+    INSERT OR IGNORE INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
+    VALUES (:release_id, NULL, NULL, :is_favorite, :favorite_updated_at);
+    UPDATE listMembership SET is_favorite = :is_favorite, favorite_updated_at = :favorite_updated_at
+    WHERE release_id = :release_id
+      AND (favorite_updated_at IS NULL OR :favorite_updated_at >= favorite_updated_at);
+}
 
 -- Первичная синхронизация "сервер → listMembership" (P4.T4/T6, найдено ревью S3). Заводит строку,
 -- если её ещё не было, а в существующей заполняет ТОЛЬКО «неизвестные» поля — те, у которых
@@ -65,22 +61,25 @@ ON CONFLICT(release_id) DO UPDATE SET
 -- Односторонний компромисс: если известный статус меняется на ДРУГОМ устройстве уже ПОСЛЕ первой
 -- синхронизации на этом, локальная копия здесь не обновится — это делает авторитетная починка
 -- LibraryRepository.syncToLocalCache для эндпоинтов, которые за статус отвечают.
-initFromServer:
-INSERT INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT(release_id) DO UPDATE SET
-    status = CASE
-        WHEN listMembership.status_updated_at IS NULL AND excluded.status_updated_at IS NOT NULL
-        THEN excluded.status ELSE listMembership.status END,
-    status_updated_at = CASE
-        WHEN listMembership.status_updated_at IS NULL AND excluded.status_updated_at IS NOT NULL
-        THEN excluded.status_updated_at ELSE listMembership.status_updated_at END,
-    is_favorite = CASE
-        WHEN listMembership.favorite_updated_at IS NULL AND excluded.favorite_updated_at IS NOT NULL
-        THEN excluded.is_favorite ELSE listMembership.is_favorite END,
-    favorite_updated_at = CASE
-        WHEN listMembership.favorite_updated_at IS NULL AND excluded.favorite_updated_at IS NOT NULL
-        THEN excluded.favorite_updated_at ELSE listMembership.favorite_updated_at END;
+initFromServer {
+    INSERT OR IGNORE INTO listMembership(release_id, status, status_updated_at, is_favorite, favorite_updated_at)
+    VALUES (:release_id, :status, :status_updated_at, :is_favorite, :favorite_updated_at);
+    -- В SET все выражения видят СТАРЫЕ значения строки, поэтому пары CASE согласованы между собой.
+    UPDATE listMembership SET
+        status = CASE
+            WHEN status_updated_at IS NULL AND :status_updated_at IS NOT NULL
+            THEN :status ELSE status END,
+        status_updated_at = CASE
+            WHEN status_updated_at IS NULL AND :status_updated_at IS NOT NULL
+            THEN :status_updated_at ELSE status_updated_at END,
+        is_favorite = CASE
+            WHEN favorite_updated_at IS NULL AND :favorite_updated_at IS NOT NULL
+            THEN :is_favorite ELSE is_favorite END,
+        favorite_updated_at = CASE
+            WHEN favorite_updated_at IS NULL AND :favorite_updated_at IS NOT NULL
+            THEN :favorite_updated_at ELSE favorite_updated_at END
+    WHERE release_id = :release_id;
+}
 
 selectByReleaseId:
 SELECT * FROM listMembership WHERE release_id = ?;

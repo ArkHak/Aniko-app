@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import okio.Path.Companion.toPath
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import java.io.File
 
 /**
  * In-memory [SecureTokenStorage] для тестов — не трогает системный Keychain/Keystore процесса, на
@@ -73,10 +74,23 @@ private object NoOpLocalNotificationPresenter : LocalNotificationPresenter {
     override suspend fun show(notification: LocalNotification) = Unit
 }
 
-/** In-memory [DatabaseDriverFactory] — своя SQLite-БД на каждый запуск [fakeInfraModule], без файлов на диске. */
-private fun inMemoryDatabaseDriverFactory(): DatabaseDriverFactory =
+/**
+ * [DatabaseDriverFactory] на временном файле — своя SQLite-БД на каждый запуск [fakeInfraModule],
+ * файл удаляется при выходе JVM.
+ *
+ * Не `JdbcSqliteDriver.IN_MEMORY`: для in-memory URL драйвер держит ОДНО соединение и одну текущую
+ * транзакцию на все потоки (`StaticConnectionManager`), и транзакции сторов, идущие параллельно на
+ * IO-диспетчере (группы `INSERT OR IGNORE` + `UPDATE`, см. `aniko.kmp.sqldelight.gradle.kts`),
+ * вкладывались друг в друга — уведомления Flow терялись. Файловый URL даёт соединение и транзакцию
+ * на поток (`ThreadedConnectionManager`), как у Desktop-приложения (`DesktopDatabaseDriverFactory`)
+ * и как у Android/iOS-драйверов.
+ */
+private fun tempFileDatabaseDriverFactory(): DatabaseDriverFactory =
     object : DatabaseDriverFactory {
-        override fun create(): SqlDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { AnikoDatabase.Schema.create(it) }
+        override fun create(): SqlDriver {
+            val file = File.createTempFile("aniko-smoke-", ".db").apply { deleteOnExit() }
+            return JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}").also { AnikoDatabase.Schema.create(it) }
+        }
     }
 
 /**
@@ -99,7 +113,7 @@ fun fakeInfraModule(
 ) = module {
     single<Settings> { MapSettings() }
     single<SecureTokenStorage> { InMemorySecureTokenStorage(initialToken) }
-    single<DatabaseDriverFactory> { inMemoryDatabaseDriverFactory() }
+    single<DatabaseDriverFactory> { tempFileDatabaseDriverFactory() }
     single<ConnectivityMonitor> { AlwaysOnlineConnectivityMonitor }
     single<BackgroundSyncScheduler> { NoOpBackgroundSyncScheduler }
     single<LocalNotificationPresenter> { NoOpLocalNotificationPresenter }

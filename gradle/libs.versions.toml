@@ -10,6 +10,8 @@ targetSdk = "36"
 
 # --- Kotlin ecosystem ---
 coroutines = "1.11.0"
+androidx-test-core = "1.6.1"
+androidx-test-runner = "1.6.2"
 serialization = "1.11.0"
 
 # --- Networking ---
@@ -98,6 +100,8 @@ plugin-sqldelight = { module = "app.cash.sqldelight:gradle-plugin", version.ref 
 # Kotlin
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
@@ -154,7 +158,6 @@ sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", versi
 # Дефолтный диалект SQLDelight (sqlite-3-18) не понимает `ON CONFLICT ... DO UPDATE SET`
 # (UPSERT, ReleaseCacheStore.upsert) — он появился в SQLite 3.24. Все реальные драйверы проекта
 # (Android SQLite, JDBC sqlite-driver на Desktop, native SQLite на iOS) давно новее 3.24.
-sqldelight-dialect-sqlite338 = { module = "app.cash.sqldelight:sqlite-3-38-dialect", version.ref = "sqldelight" }
 
 # Desktop-only — video renderer (P8.T1 Step 2/3, see docs/REELWAVE_PLAN.md)
 vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }

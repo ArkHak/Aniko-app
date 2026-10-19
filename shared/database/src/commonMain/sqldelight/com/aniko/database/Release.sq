@@ -34,24 +34,29 @@ CREATE TABLE releaseEntity (
 -- он не отражает pending-мутации из SyncQueueStore). Синхронизация "сервер -> listMembership"
 -- поэтому явно делается через ListMembershipStore отдельным вызовом на уровне репозитория
 -- (вне зоны трека A), где есть возможность учесть очередь синхронизации.
-upsert:
-INSERT INTO releaseEntity(id, title, original_title, poster_url, description, year,
-                          episodes_total, episodes_released, grade, status, genres,
-                          fetched_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(id) DO UPDATE SET
-    title             = excluded.title,
-    original_title    = excluded.original_title,
-    poster_url        = excluded.poster_url,
-    description       = CASE WHEN excluded.description IS NULL THEN releaseEntity.description ELSE excluded.description END,
-    year              = excluded.year,
-    episodes_total    = excluded.episodes_total,
-    episodes_released = excluded.episodes_released,
-    grade             = excluded.grade,
-    status            = CASE WHEN excluded.status = 'UNKNOWN' THEN releaseEntity.status ELSE excluded.status END,
-    genres            = CASE WHEN excluded.genres = '' THEN releaseEntity.genres ELSE excluded.genres END,
-    fetched_at        = excluded.fetched_at,
-    updated_at        = excluded.updated_at;
+-- Upsert без `ON CONFLICT … DO UPDATE` (SQLite ≥ 3.24 нет на Android 8–10, P18.T1, см.
+-- aniko.kmp.sqldelight.gradle.kts): группа INSERT OR IGNORE + UPDATE выполняется одной транзакцией.
+upsert {
+    INSERT OR IGNORE INTO releaseEntity(id, title, original_title, poster_url, description, year,
+                                        episodes_total, episodes_released, grade, status, genres,
+                                        fetched_at, updated_at)
+    VALUES (:id, :title, :original_title, :poster_url, :description, :year, :episodes_total,
+            :episodes_released, :grade, :status, :genres, :fetched_at, :updated_at);
+    UPDATE releaseEntity SET
+        title             = :title,
+        original_title    = :original_title,
+        poster_url        = :poster_url,
+        description       = CASE WHEN :description IS NULL THEN description ELSE :description END,
+        year              = :year,
+        episodes_total    = :episodes_total,
+        episodes_released = :episodes_released,
+        grade             = :grade,
+        status            = CASE WHEN :status = 'UNKNOWN' THEN status ELSE :status END,
+        genres            = CASE WHEN :genres = '' THEN genres ELSE :genres END,
+        fetched_at        = :fetched_at,
+        updated_at        = :updated_at
+    WHERE id = :id;
+}
 
 -- LEFT JOIN listMembership — членство в списках читается отдельно от TTL-кэша самого релиза
 -- (см. ListMembership.sq). SQLDelight 2.x распознаёт LEFT JOIN и генерирует my_list_status/

@@ -17,12 +17,15 @@ CREATE TABLE episodeProgress (
 
 -- LWW по updated_at, тот же принцип, что и в ListMembership.sq — единый метод что для локальных
 -- оптимистичных отметок, что для значений, синхронизированных с сервера.
-setWatched:
-INSERT INTO episodeProgress(release_id, source_id, position, is_watched, updated_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT(release_id, source_id, position) DO UPDATE SET
-    is_watched = CASE WHEN excluded.updated_at >= episodeProgress.updated_at THEN excluded.is_watched ELSE episodeProgress.is_watched END,
-    updated_at = CASE WHEN excluded.updated_at >= episodeProgress.updated_at THEN excluded.updated_at ELSE episodeProgress.updated_at END;
+-- Upsert без `ON CONFLICT … DO UPDATE` (SQLite ≥ 3.24 нет на Android 8–10, P18.T1, см.
+-- aniko.kmp.sqldelight.gradle.kts): группа INSERT OR IGNORE + UPDATE выполняется одной транзакцией.
+setWatched {
+    INSERT OR IGNORE INTO episodeProgress(release_id, source_id, position, is_watched, updated_at)
+    VALUES (:release_id, :source_id, :position, :is_watched, :updated_at);
+    UPDATE episodeProgress SET is_watched = :is_watched, updated_at = :updated_at
+    WHERE release_id = :release_id AND source_id = :source_id AND position = :position
+      AND updated_at <= :updated_at;
+}
 
 observeWatched:
 SELECT is_watched FROM episodeProgress WHERE release_id = ? AND source_id = ? AND position = ?;

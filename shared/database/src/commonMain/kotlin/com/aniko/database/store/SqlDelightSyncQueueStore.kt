@@ -13,9 +13,9 @@ import kotlin.time.Instant
 import com.aniko.database.SyncOperation as SyncOperationRow
 
 /**
- * `syncOperation` (P4.T1/T5, трек A) — коалесcинг по `entity_key` (`ON CONFLICT`, см. KDoc
- * `SyncQueue.sq`) делает сам SQL-запрос [enqueue]; здесь только читаем итоговый id обратно внутри
- * той же транзакции, т.к. `ON CONFLICT DO UPDATE` не сообщает id вставленной/обновлённой строки
+ * `syncOperation` (P4.T1/T5, трек A) — коалесcинг по `entity_key` (`INSERT OR IGNORE` + `UPDATE`,
+ * см. KDoc `SyncQueue.sq`) делает сам SQL-запрос [enqueue]; здесь только читаем итоговый id обратно
+ * внутри той же транзакции, т.к. группа запросов не сообщает id вставленной/обновлённой строки
  * напрямую.
  */
 class SqlDelightSyncQueueStore(

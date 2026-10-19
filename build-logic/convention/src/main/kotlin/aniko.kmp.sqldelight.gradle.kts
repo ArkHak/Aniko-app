@@ -1,5 +1,3 @@
-import com.aniko.buildlogic.libsCatalog
-
 /**
  * SQLDelight (P4.S0) для модулей, генерирующих типобезопасный SQL-доступ из `.sq`-схем.
  *
@@ -13,18 +11,14 @@ import com.aniko.buildlogic.libsCatalog
  * (Android/iOS/Desktop), suspend-обёртка живёт на уровне сторов в `:shared:database`, а не
  * генерируется самим SQLDelight.
  *
- * `dialect(sqlite-3-38)`: дефолтный диалект SQLDelight без явного `dialect(...)` — `sqlite:3.18`,
- * который не знает `ON CONFLICT ... DO UPDATE SET` (upsert появился в SQLite 3.24). Кэш-схема
- * (LWW-апсерты в listMembership/episodeProgress, коалесcинг в syncOperation, protective upsert в
- * releaseEntity) сплошь на upsert'ах — без более нового диалекта
- * `generateCommonMainAnikoDatabaseInterface` падает с синтаксической ошибкой на каждом
- * `ON CONFLICT`. Целевые платформенные драйверы (`sqlite-driver`/JDBC на Desktop и в unit-тестах,
- * Android SQLite — начиная с API 24, `android-driver` уже использует bundled SQLite ≥ 3.28, iOS
- * `native-driver` — системный libsqlite3 ≥ 3.32 на актуальных iOS) все умеют upsert, так что
- * поднятие диалекта здесь безопасно и не сужает поддерживаемые таргеты проекта.
- *
- * Сгенерированный accessor `libs` внутри precompiled script plugin недоступен (известное
- * ограничение Gradle) — используем `libsCatalog` из [com.aniko.buildlogic] вместо него.
+ * Диалект — дефолтный `sqlite:3.18` (явный `dialect(...)` не задаём), и это ограничение намеренное
+ * (P18.T1): `AndroidSqliteDriver` работает на СИСТЕМНОМ SQLite устройства, а при `minSdk = 26` это
+ * 3.18 (API 26/27), 3.22 (API 28/29), 3.28 (API 30). Upsert `ON CONFLICT … DO UPDATE` появился только
+ * в 3.24 — со старым диалектом 3.38 схема на нём собиралась, а на Android 8–10 любая запись в
+ * кэш/офлайн-очередь падала с `SQLiteException`. Апсерты поэтому сделаны группой
+ * `INSERT OR IGNORE` + `UPDATE` (одна транзакция), а диалект 3.18 ловит на этапе сборки любой
+ * синтаксис новее минимальной поддерживаемой версии. JVM-тесты на свежем sqlite-jdbc этот класс
+ * багов не видят — поднимать диалект только вместе с `minSdk` (или bundled SQLite на Android).
  */
 plugins {
     id("app.cash.sqldelight")
@@ -37,7 +31,6 @@ sqldelight {
             srcDirs.setFrom("src/commonMain/sqldelight")
             verifyMigrations.set(true)
             generateAsync.set(false)
-            dialect(libsCatalog.findLibrary("sqldelight-dialect-sqlite338").get())
         }
     }
 }

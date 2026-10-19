@@ -27,21 +27,27 @@ CREATE INDEX syncOperation_ready ON syncOperation(next_attempt_at, id);
 -- Коалесcинг: повторные намерения по одному entity_key схлопываются в одну операцию — id и
 -- created_at сохраняются (порядок FIFO по id не ломается), backoff/ошибка сбрасываются, т.к. это
 -- по сути новая попытка отправить актуальное состояние.
-enqueue:
-INSERT INTO syncOperation(kind, entity_key, release_id, source_id, position, status_api_value,
-                          bool_arg, created_at, updated_at, attempt_count, next_attempt_at, last_error)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL)
-ON CONFLICT(entity_key) DO UPDATE SET
-    kind             = excluded.kind,
-    release_id       = excluded.release_id,
-    source_id        = excluded.source_id,
-    position         = excluded.position,
-    status_api_value = excluded.status_api_value,
-    bool_arg         = excluded.bool_arg,
-    updated_at       = excluded.updated_at,
-    attempt_count    = 0,
-    next_attempt_at  = NULL,
-    last_error       = NULL;
+-- Upsert без `ON CONFLICT … DO UPDATE` (SQLite ≥ 3.24 нет на Android 8–10, P18.T1, см.
+-- aniko.kmp.sqldelight.gradle.kts): группа INSERT OR IGNORE + UPDATE выполняется одной транзакцией.
+enqueue {
+    INSERT OR IGNORE INTO syncOperation(kind, entity_key, release_id, source_id, position,
+                                        status_api_value, bool_arg, created_at, updated_at,
+                                        attempt_count, next_attempt_at, last_error)
+    VALUES (:kind, :entity_key, :release_id, :source_id, :position, :status_api_value, :bool_arg,
+            :created_at, :updated_at, 0, NULL, NULL);
+    UPDATE syncOperation SET
+        kind             = :kind,
+        release_id       = :release_id,
+        source_id        = :source_id,
+        position         = :position,
+        status_api_value = :status_api_value,
+        bool_arg         = :bool_arg,
+        updated_at       = :updated_at,
+        attempt_count    = 0,
+        next_attempt_at  = NULL,
+        last_error       = NULL
+    WHERE entity_key = :entity_key;
+}
 
 selectIdByEntityKey:
 SELECT id FROM syncOperation WHERE entity_key = ?;
