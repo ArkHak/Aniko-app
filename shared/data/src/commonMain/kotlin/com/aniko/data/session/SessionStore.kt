@@ -58,7 +58,18 @@ class SessionStore(
     suspend fun bootstrap() {
         stateMutex.withLock {
             if (bootstrapped) return@withLock
-            val token = readTokenOrNull()
+            val token =
+                try {
+                    readTokenOrNull()
+                } catch (ignored: SecureStorageUnavailableException) {
+                    // P18.T5: хранилище заперто (фоновый запуск на заблокированном iOS-устройстве).
+                    // Сессия пока считается неавторизованной — фоновые задачи без токена ничего не
+                    // отправят, — но bootstrap НЕ фиксируется: следующий вызов (старт UI, когда
+                    // пользователь откроет приложение) перечитает токен, а не оставит его
+                    // «разлогиненным» до перезапуска процесса.
+                    _sessionState.value = SessionState.Unauthorized
+                    return@withLock
+                }
             _sessionState.value = token?.let { SessionState.Authorized(it) } ?: SessionState.Unauthorized
             bootstrapped = true
         }
@@ -76,6 +87,8 @@ class SessionStore(
         try {
             secureStorage.get()
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecureStorageUnavailableException) {
             throw e
         } catch (e: Exception) {
             null

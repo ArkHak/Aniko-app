@@ -21,7 +21,12 @@ package com.aniko.data.session
  * не должен об этом думать.
  */
 interface SecureTokenStorage {
-    /** Текущий сохранённый токен либо `null`, если его нет. */
+    /**
+     * Текущий сохранённый токен либо `null`, если его нет.
+     *
+     * @throws SecureStorageUnavailableException хранилище сейчас недоступно, но токен в нём может
+     * быть (iOS Keychain на заблокированном устройстве) — это не «токена нет».
+     */
     suspend fun get(): String?
 
     /** Сохраняет [token], заменяя предыдущее значение (если было). */
@@ -30,3 +35,14 @@ interface SecureTokenStorage {
     /** Удаляет сохранённый токен. Не ошибка, если его и не было. */
     suspend fun clear()
 }
+
+/**
+ * Хранилище временно недоступно (P18.T5): например, iOS Keychain вернул
+ * `errSecInteractionNotAllowed` — приложение запущено в фоне (`BGAppRefreshTask`) на ещё ни разу не
+ * разблокированном после загрузки устройстве. В отличие от `null` из [SecureTokenStorage.get],
+ * это не означает выход из аккаунта: [SessionStore] перечитает токен при следующем
+ * [SessionStore.bootstrap].
+ */
+class SecureStorageUnavailableException(
+    message: String,
+) : IllegalStateException(message)

@@ -36,9 +36,10 @@ import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
 import platform.Security.errSecDuplicateItem
+import platform.Security.errSecInteractionNotAllowed
 import platform.Security.errSecItemNotFound
 import platform.Security.kSecAttrAccessible
-import platform.Security.kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
 import platform.Security.kSecClass
@@ -101,7 +102,9 @@ class IosKeychainTokenStorage : SecureTokenStorage {
 
     override suspend fun get(): String? =
         withContext(ioDispatcher) {
-            readTokenData()?.let { NSString.create(it, NSUTF8StringEncoding)?.asKotlinString() }
+            readTokenData()
+                ?.also { migrateAccessibility() }
+                ?.let { NSString.create(it, NSUTF8StringEncoding)?.asKotlinString() }
         }
 
     override suspend fun set(token: String): Unit =
@@ -126,6 +129,9 @@ class IosKeychainTokenStorage : SecureTokenStorage {
                     kSecMatchLimit to kSecMatchLimitOne,
                 ) { SecItemCopyMatching(it, cfValue.ptr) }
             if (status == errSecItemNotFound) return@memScoped null
+            if (status == errSecInteractionNotAllowed) {
+                throw SecureStorageUnavailableException("Keychain is locked, OSStatus=$status")
+            }
             status.checkError()
             CFBridgingRelease(cfValue.value) as? NSData
         }
@@ -135,7 +141,7 @@ class IosKeychainTokenStorage : SecureTokenStorage {
             val status =
                 keychainOperation(
                     kSecValueData to cfValue,
-                    kSecAttrAccessible to kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                    kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
                 ) { SecItemAdd(it, null) }
             status.checkError(errSecDuplicateItem)
             status != errSecDuplicateItem
@@ -152,6 +158,23 @@ class IosKeychainTokenStorage : SecureTokenStorage {
                 }
             status.checkError()
         }
+
+    /**
+     * P18.T5: токен, сохранённый до фикса с `WhenUnlockedThisDeviceOnly`, недоступен фоновому
+     * запуску на заблокированном устройстве. Переводим запись на `AfterFirstUnlockThisDeviceOnly`
+     * при первом успешном чтении (оно и так возможно только на разблокированном устройстве).
+     * Ошибку игнорируем: запись читается и со старым атрибутом, хуже от неудачи не станет.
+     */
+    private fun migrateAccessibility() {
+        memScoped {
+            keychainOperation {
+                val attributes = cfDictionaryOf(kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+                val output = SecItemUpdate(it, attributes)
+                CFBridgingRelease(attributes)
+                output
+            }
+        }
+    }
 
     private fun removeKeychainItem() {
         val status = memScoped { keychainOperation { SecItemDelete(it) } }

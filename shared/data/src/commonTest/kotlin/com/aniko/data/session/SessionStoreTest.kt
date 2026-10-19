@@ -168,6 +168,59 @@ class SessionStoreTest {
             assertEquals(999L, sessionStore.profileId(), "Profile ID должен быть сохранён в settings")
             assertEquals(SessionState.Authorized("new-token"), sessionStore.sessionState.value)
         }
+
+    @Test
+    fun bootstrap_storageLocked_staysRetryable_andRestoresSessionOnceUnlocked() =
+        runTest {
+            val secureStorage = LockableSecureTokenStorage(token = "existing-token", locked = true)
+            val sessionStore = SessionStore(MapSettings(), secureStorage)
+
+            // Фоновый запуск на заблокированном устройстве.
+            sessionStore.bootstrap()
+
+            assertEquals(SessionState.Unauthorized, sessionStore.sessionState.value)
+            assertNull(sessionStore.token())
+
+            // Пользователь разблокировал устройство и открыл приложение — UI снова зовёт bootstrap.
+            secureStorage.locked = false
+            sessionStore.bootstrap()
+
+            assertEquals(SessionState.Authorized("existing-token"), sessionStore.sessionState.value)
+        }
+
+    @Test
+    fun bootstrap_genericStorageFailure_stillDegradesToSignedOut() =
+        runTest {
+            val sessionStore = SessionStore(MapSettings(), ThrowingOnGetSecureTokenStorage())
+
+            sessionStore.bootstrap()
+
+            assertEquals(SessionState.Unauthorized, sessionStore.sessionState.value)
+        }
+}
+
+/** iOS Keychain до первой разблокировки устройства: чтение — [SecureStorageUnavailableException]. */
+private class LockableSecureTokenStorage(
+    private val token: String?,
+    var locked: Boolean,
+) : SecureTokenStorage {
+    override suspend fun get(): String? {
+        if (locked) throw SecureStorageUnavailableException("Keychain is locked, OSStatus=-25308")
+        return token
+    }
+
+    override suspend fun set(token: String) = Unit
+
+    override suspend fun clear() = Unit
+}
+
+/** Полный отказ хранилища (например, `errSecMissingEntitlement`) — не временная недоступность. */
+private class ThrowingOnGetSecureTokenStorage : SecureTokenStorage {
+    override suspend fun get(): String? = error("Keychain error, OSStatus=-34018")
+
+    override suspend fun set(token: String) = Unit
+
+    override suspend fun clear() = Unit
 }
 
 /** Secure storage, чья запись всегда падает — моделирует отказ iOS Keychain на девайсе. */
