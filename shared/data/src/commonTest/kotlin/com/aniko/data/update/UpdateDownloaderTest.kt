@@ -20,7 +20,8 @@ class UpdateDownloaderTest {
     private fun downloader(
         status: HttpStatusCode = HttpStatusCode.OK,
         body: String = payload,
-    ) = UpdateDownloader(HttpClient(MockEngine { respond(body, status) }), fileSystem)
+        verifier: ReleaseChecksumsVerifier = ReleaseChecksumsVerifier.NotRequired,
+    ) = UpdateDownloader(HttpClient(MockEngine { respond(body, status) }), verifier, fileSystem)
 
     @Test
     fun savesVerifiedFileUnderItsRealNameOnly() =
@@ -98,6 +99,46 @@ class UpdateDownloaderTest {
 
             assertEquals(UpdateTestSupport.sha256Of("a"), parsed["aniko-v0.2.0-android.apk"])
             assertEquals(UpdateTestSupport.sha256Of("b"), parsed["aniko-v0.2.0-macos.dmg"])
+        }
+
+    @Test
+    fun checksumsRejectedByVerifier_failWithSignatureInvalid() =
+        runTest {
+            val sums = "${UpdateTestSupport.sha256Of("a")}  aniko-v0.2.0-macos.dmg\n"
+            val signed =
+                UpdateTestSupport.release(
+                    "0.2.0",
+                    assets = UpdateTestSupport.defaultAssets("0.2.0") + UpdateTestSupport.asset("SHA256SUMS.txt.sig"),
+                )
+            val rejecting = ReleaseChecksumsVerifier { _, _ -> false }
+
+            val error = assertFailsWith<UpdateException> { downloader(body = sums, verifier = rejecting).fetchChecksums(signed) }
+
+            assertEquals(UpdateError.SignatureInvalid, error.error)
+        }
+
+    @Test
+    fun verifierReceivesExactChecksumBytes_andSignatureWhenPresent() =
+        runTest {
+            val sums = "${UpdateTestSupport.sha256Of("a")}  aniko-v0.2.0-macos.dmg\n"
+            val seen = mutableListOf<Pair<String, String?>>()
+            val recording =
+                ReleaseChecksumsVerifier { checksums, signature ->
+                    seen += checksums.decodeToString() to signature?.decodeToString()
+                    true
+                }
+            val unsigned = UpdateTestSupport.release("0.2.0")
+            val signed =
+                UpdateTestSupport.release(
+                    "0.2.0",
+                    assets = UpdateTestSupport.defaultAssets("0.2.0") + UpdateTestSupport.asset("SHA256SUMS.txt.sig"),
+                )
+
+            downloader(body = sums, verifier = recording).fetchChecksums(unsigned)
+            downloader(body = sums, verifier = recording).fetchChecksums(signed)
+
+            // MockEngine отдаёт одно и то же тело на любой адрес — для подписи это тоже `sums`.
+            assertEquals(listOf(sums to null, sums to sums), seen)
         }
 
     @Test

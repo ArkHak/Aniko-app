@@ -12,6 +12,7 @@ import com.aniko.data.sync.ConnectivityMonitor
 import com.aniko.data.sync.ConnectivityStatus
 import com.aniko.data.update.AppUpdateInstaller
 import com.aniko.data.update.OpenPageOnlyInstaller
+import com.aniko.data.update.ReleaseChecksumsVerifier
 import com.aniko.data.update.UpdatePlatform
 import com.aniko.database.AnikoDatabase
 import com.aniko.database.driver.DatabaseDriverFactory
@@ -123,6 +124,8 @@ fun fakeInfraModule(
     // Автообновление: в смоук-тестах в сеть (GitHub) не ходим — «релизов нет» (404), установщик — только страница релиза.
     single(named(UPDATE_HTTP_CLIENT)) { HttpClient(MockEngine { respond("[]", HttpStatusCode.NotFound) }) }
     single<AppUpdateInstaller> { OpenPageOnlyInstaller(UpdatePlatform.MacOs, "/tmp/aniko-smoke-updates".toPath()) }
+    // Смоук-тесты обновлений не скачивают настоящий релиз — подпись сумм не проверяем.
+    single<ReleaseChecksumsVerifier> { ReleaseChecksumsVerifier.NotRequired }
 
     single<HttpClient> {
         HttpClient(fakeApiEngine(apiRoutes)) {

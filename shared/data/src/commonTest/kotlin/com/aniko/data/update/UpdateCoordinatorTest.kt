@@ -75,7 +75,7 @@ class UpdateCoordinatorTest {
             )
         return UpdateCoordinator(
             checker = UpdateChecker(ReleaseSource { published }, store, AppVersion(0, 1, 0), { 1_000_000_000L }),
-            downloader = UpdateDownloader(client, FakeFileSystem()),
+            downloader = UpdateDownloader(client, ReleaseChecksumsVerifier.NotRequired, FakeFileSystem()),
             installer = FakeInstaller(platform, capability),
             scope = backgroundScope,
         )

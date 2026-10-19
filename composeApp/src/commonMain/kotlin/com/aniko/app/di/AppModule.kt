@@ -66,7 +66,9 @@ val appModule =
                 nowMs = { Clock.System.now().toEpochMilliseconds() },
             )
         }
-        single { UpdateDownloader(client = get(named(UPDATE_HTTP_CLIENT))) }
+        // Верификатор подписи SHA256SUMS — платформенный (P18.T28): Desktop проверяет Ed25519,
+        // Android/iOS полагаются на подпись установщика системой (см. PlatformModule.*).
+        single { UpdateDownloader(client = get(named(UPDATE_HTTP_CLIENT)), checksumsVerifier = get()) }
         single {
             UpdateCoordinator(
                 checker = get(),

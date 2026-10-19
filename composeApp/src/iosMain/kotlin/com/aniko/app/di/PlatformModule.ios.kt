@@ -11,6 +11,7 @@ import com.aniko.data.sync.IosBackgroundSyncScheduler
 import com.aniko.data.sync.IosConnectivityMonitor
 import com.aniko.data.update.AppUpdateInstaller
 import com.aniko.data.update.OpenPageOnlyInstaller
+import com.aniko.data.update.ReleaseChecksumsVerifier
 import com.aniko.data.update.UpdatePlatform
 import com.aniko.database.driver.DatabaseDriverFactory
 import com.aniko.database.driver.IosDatabaseDriverFactory
@@ -41,5 +42,7 @@ actual fun platformModule(): Module =
         // SettingsScreen скрывается по пустому `supportedIcons`.
         single<AppIconHelper> { NoOpAppIconHelper() }
         // iOS не умеет обновлять неподписанную side-load сборку из приложения: только страница релиза.
+        // iOS ничего не скачивает и не ставит сам (только открывает страницу релиза).
+        single<ReleaseChecksumsVerifier> { ReleaseChecksumsVerifier.NotRequired }
         single<AppUpdateInstaller> { OpenPageOnlyInstaller(UpdatePlatform.Ios, NSTemporaryDirectory().toPath()) }
     }

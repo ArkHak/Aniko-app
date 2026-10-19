@@ -10,7 +10,11 @@ internal fun UpdateError.toMessage(strings: Strings): String =
         UpdateError.RateLimited -> strings.updateErrorRateLimited
         UpdateError.Server, UpdateError.NotFound -> strings.updateErrorServer
         UpdateError.NoAssetForPlatform -> strings.updateErrorNoAsset
-        UpdateError.ChecksumMissing, UpdateError.ChecksumMismatch -> strings.updateErrorChecksum
+        // «Файл повреждён или изменён» честно описывает и неверную подпись сумм (P18.T28).
+        UpdateError.ChecksumMissing,
+        UpdateError.ChecksumMismatch,
+        UpdateError.SignatureInvalid,
+        -> strings.updateErrorChecksum
         UpdateError.DownloadFailed -> strings.updateErrorDownload
         UpdateError.InsufficientStorage -> strings.updateErrorStorage
         UpdateError.InstallRejected -> strings.updateErrorInstall

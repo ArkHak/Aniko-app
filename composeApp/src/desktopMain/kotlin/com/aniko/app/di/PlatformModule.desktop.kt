@@ -11,6 +11,8 @@ import com.aniko.data.sync.ConnectivityMonitor
 import com.aniko.data.sync.DesktopBackgroundSyncScheduler
 import com.aniko.data.sync.DesktopConnectivityMonitor
 import com.aniko.data.update.AppUpdateInstaller
+import com.aniko.data.update.Ed25519ChecksumsVerifier
+import com.aniko.data.update.ReleaseChecksumsVerifier
 import com.aniko.database.driver.DatabaseDriverFactory
 import com.aniko.database.driver.DesktopDatabaseDriverFactory
 import com.russhwolf.settings.PreferencesSettings
@@ -39,5 +41,7 @@ actual fun platformModule(): Module =
         // скрывается по пустому `supportedIcons`.
         single<AppIconHelper> { NoOpAppIconHelper() }
         // Автообновление: на macOS из упакованного .app — замена приложения, иначе только страница релиза.
+        // P18.T28: .dmg ставится скриптом без нотаризации — суммам доверяем только с подписью релиза.
+        single<ReleaseChecksumsVerifier> { Ed25519ChecksumsVerifier() }
         single<AppUpdateInstaller> { createDesktopUpdateInstaller(ioDispatcher = get(named("io"))) }
     }

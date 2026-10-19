@@ -12,6 +12,7 @@ import com.aniko.data.sync.AndroidConnectivityMonitor
 import com.aniko.data.sync.BackgroundSyncScheduler
 import com.aniko.data.sync.ConnectivityMonitor
 import com.aniko.data.update.AppUpdateInstaller
+import com.aniko.data.update.ReleaseChecksumsVerifier
 import com.aniko.database.driver.AndroidDatabaseDriverFactory
 import com.aniko.database.driver.DatabaseDriverFactory
 import com.aniko.ui.i18n.appStringsFor
@@ -48,6 +49,8 @@ actual fun platformModule(): Module =
         // P16.T21 — переключатель иконки лаунчера через activity-alias (AndroidManifest.xml).
         single<AppIconHelper> { AndroidAppIconHelper(androidContext()) }
         // Автообновление: APK скачивается координатором и ставится через системный PackageInstaller.
+        // Подлинность APK проверяет сама система (тот же ключ подписи) — подпись сумм не нужна.
+        single<ReleaseChecksumsVerifier> { ReleaseChecksumsVerifier.NotRequired }
         single<AppUpdateInstaller> {
             AndroidAppUpdateInstaller(context = androidContext(), ioDispatcher = get(named("io")))
         }

@@ -49,8 +49,13 @@ data class AppRelease(
     val checksumsAsset: ReleaseAsset?
         get() = assets.firstOrNull { it.name == CHECKSUMS_ASSET_NAME }
 
+    /** Подпись `SHA256SUMS.txt` (P18.T28, см. [ReleaseChecksumsVerifier]); `null` — релиз без подписи. */
+    val signatureAsset: ReleaseAsset?
+        get() = assets.firstOrNull { it.name == SIGNATURE_ASSET_NAME }
+
     companion object {
         const val ASSET_PREFIX = "aniko-"
         const val CHECKSUMS_ASSET_NAME = "SHA256SUMS.txt"
+        const val SIGNATURE_ASSET_NAME = "SHA256SUMS.txt.sig"
     }
 }

@@ -11,6 +11,8 @@ name: Release (tag)
 # Секреты (Settings → Secrets and variables → Actions), без них джоб android падает на подписи:
 #   ANIKO_KEYSTORE_BASE64   — `base64 -i aniko-release.jks | pbcopy` релизного keystore
 #   ANIKO_KEYSTORE_PASSWORD, ANIKO_KEY_ALIAS, ANIKO_KEY_PASSWORD — как в keystore.properties
+#   ANIKO_UPDATE_SIGNING_KEY — закрытый ключ Ed25519 (PEM) для подписи SHA256SUMS.txt (P18.T28);
+#     открытая пара зашита в Ed25519ChecksumsVerifier.RELEASE_PUBLIC_KEY. Без него джоб release падает.
 # Имена ANIKO_KEYSTORE_* читает signingConfig в composeApp/build.gradle.kts (P12.T2).
 on:
   push:
@@ -165,6 +167,31 @@ jobs:
           sha256sum aniko-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # P18.T28: подпись SHA256SUMS.txt ключом Ed25519. Desktop-приложение с 0.5.0
+      # (Ed25519ChecksumsVerifier) без неё обновление не скачает. Формат .sig — Base64 сырой подписи
+      # одной строкой. Самопроверка в конце: подпись сходится с открытым ключом, зашитым в приложение
+      # (иначе релиз со сменённым/чужим ключом молча сломал бы автообновление у всех).
+      - name: Sign SHA256SUMS.txt
+        env:
+          ANIKO_UPDATE_SIGNING_KEY: ${{ secrets.ANIKO_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$ANIKO_UPDATE_SIGNING_KEY" ]; then
+            echo "::error::ANIKO_UPDATE_SIGNING_KEY is not set"
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/update-signing-key.pem"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$ANIKO_UPDATE_SIGNING_KEY" > "$KEY")
+          cd dist
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in SHA256SUMS.txt | base64 -w0 > SHA256SUMS.txt.sig
+          echo >> SHA256SUMS.txt.sig
+          grep -o 'RELEASE_PUBLIC_KEY = "[^"]*"' \
+            ../shared/data/src/desktopMain/kotlin/com/aniko/data/update/Ed25519ChecksumsVerifier.kt \
+            | cut -d'"' -f2 | base64 -d > "$RUNNER_TEMP/release-public-key.der"
+          base64 -d SHA256SUMS.txt.sig > "$RUNNER_TEMP/SHA256SUMS.sig.bin"
+          openssl pkeyutl -verify -pubin -keyform DER -inkey "$RUNNER_TEMP/release-public-key.der" \
+            -rawin -in SHA256SUMS.txt -sigfile "$RUNNER_TEMP/SHA256SUMS.sig.bin"
+
       # Заметки релиза собираются из секции версии в CHANGELOG.md. Первая секция второго
       # уровня обязана быть «## Что нового» — именно её показывает диалог автообновления
       # (docs/DEVELOPMENT.md), поэтому содержимое секции вкладывается под этот заголовок.
@@ -198,4 +225,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --draft $PRERELEASE \
             --title "Aniko $GITHUB_REF_NAME" \
             --notes-file ../RELEASE_NOTES.md \
-            aniko-* SHA256SUMS.txt
+            aniko-* SHA256SUMS.txt SHA256SUMS.txt.sig

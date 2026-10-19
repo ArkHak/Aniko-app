@@ -4,8 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.request
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
@@ -28,19 +28,28 @@ import okio.use
  * при любой ошибке (в том числе отмене) остаток удаляется. КОНЕЧНЫЙ адрес после редиректов обязан
  * быть на хосте из [isTrustedUpdateUrl].
  *
- * Важно: SHA-256 из того же релиза защищает от порчи при загрузке, но не от подмены самого релиза;
- * подлинность на Android обеспечивает подпись APK (система не поставит обновление с другим ключом).
+ * Важно: SHA-256 из того же релиза защищает от порчи при загрузке, но не от подмены самого релиза.
+ * Подлинность самих сумм проверяет [checksumsVerifier] по подписи `SHA256SUMS.txt.sig` (P18.T28,
+ * Desktop); на Android её обеспечивает подпись APK (система не поставит обновление с другим ключом).
  */
 class UpdateDownloader(
     private val client: HttpClient,
+    private val checksumsVerifier: ReleaseChecksumsVerifier,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
 ) {
-    /** Имя файла → SHA-256 из `SHA256SUMS.txt` релиза. */
+    /** Имя файла → SHA-256 из `SHA256SUMS.txt` релиза, подлинность которого подтвердил [checksumsVerifier]. */
     suspend fun fetchChecksums(release: AppRelease): Map<String, String> {
-        val asset = release.checksumsAsset ?: throw UpdateException(UpdateError.ChecksumMissing)
-        val text = guarded { client.prepareGet(asset.downloadUrl).execute { it.checked().bodyAsText() } }
-        if (text.length > MAX_CHECKSUMS_CHARS) throw UpdateException(UpdateError.ChecksumMissing)
-        return Sha256Sums.parse(text)
+        val checksums =
+            release.checksumsAsset?.let { fetchSmall(it) } ?: throw UpdateException(UpdateError.ChecksumMissing)
+        val signature = release.signatureAsset?.let { fetchSmall(it) }
+        if (!checksumsVerifier.isAuthentic(checksums, signature)) throw UpdateException(UpdateError.SignatureInvalid)
+        return Sha256Sums.parse(checksums.decodeToString())
+    }
+
+    /** Байты небольшого служебного ассета; `null` — файл подозрительно большой для сумм/подписи. */
+    private suspend fun fetchSmall(asset: ReleaseAsset): ByteArray? {
+        val bytes = guarded { client.prepareGet(asset.downloadUrl).execute { it.checked().bodyAsBytes() } }
+        return bytes.takeIf { it.size <= MAX_CHECKSUMS_CHARS }
     }
 
     /**
