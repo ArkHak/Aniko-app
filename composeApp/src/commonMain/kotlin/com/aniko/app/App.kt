@@ -28,8 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -381,7 +381,7 @@ private fun CollectDeepLinks(navController: NavHostController) {
  * (Expanded). Живой фидбек пользователя (2026-09-18): кнопки переехали сюда из топбара
  * `ProfileScreen` — на десктопе они должны жить в левом нижнем углу окна, а не в шапке профиля.
  * На Compact/Medium сайдбара нет, там те же кнопки по-прежнему рисует топбар профиля
- * (`ProfileTopBarActions`). Стилистика и семантика (`clearAndSetSemantics`, кламп «99+»)
+ * (`ProfileTopBarActions`). Стилистика и семантика (подпись через `semantics`, кламп «99+»)
  * намеренно зеркалят её.
  */
 @Composable
@@ -396,7 +396,7 @@ private fun SidebarChromeActions(
         IconButton(
             onClick = onNotificationsClick,
             modifier =
-                Modifier.clearAndSetSemantics {
+                Modifier.semantics {
                     contentDescription = strings.notificationsIconContentDescription
                 },
         ) {
@@ -410,7 +410,7 @@ private fun SidebarChromeActions(
         }
         IconButton(
             onClick = onSettingsClick,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = strings.settingsTitle },
+            modifier = Modifier.semantics { contentDescription = strings.settingsTitle },
         ) {
             AnixIcon(name = "settings", contentDescription = null, filled = true)
         }

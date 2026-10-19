@@ -15,10 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -132,10 +132,10 @@ fun <T> ChipRow(
                     },
                 // Подтверждено на устройстве (Фаза 11, T9): M3 FilterChip не сливает подпись в
                 // свой озвучиваемый узел (тот же паттерн, что и NavigationBarItem/AnixPoster —
-                // см. их KDoc). Роль/selected переустановлены вручную — clearAndSetSemantics
-                // стирает то, что FilterChip выставляет сам по себе.
+                // см. их KDoc) — подпись через `semantics`. Не `clearAndSetSemantics`: тот стирал
+                // OnClick чипа, и скринридер не мог его нажать (P18.T6).
                 modifier =
-                    Modifier.clearAndSetSemantics {
+                    Modifier.semantics {
                         contentDescription = chipLabel
                         role = Role.Checkbox
                         this.selected = selected

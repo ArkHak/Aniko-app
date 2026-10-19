@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -214,7 +215,7 @@ private fun ReleaseDetailsTopBar(onBack: () -> Unit) {
         navigationIcon = {
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = strings.backContentDescription },
+                modifier = Modifier.semantics { contentDescription = strings.backContentDescription },
             ) {
                 AnixIcon(name = "arrow_back", contentDescription = null)
             }

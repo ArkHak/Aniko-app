@@ -21,8 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
 import com.aniko.app.navigation.LocalTitleNavigator
@@ -207,7 +207,7 @@ private fun CommentsTopBar(
     ) {
         IconButton(
             onClick = onBack,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = strings.backContentDescription },
+            modifier = Modifier.semantics { contentDescription = strings.backContentDescription },
         ) {
             AnixIcon(name = "arrow_back", contentDescription = null)
         }

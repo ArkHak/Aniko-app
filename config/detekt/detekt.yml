@@ -13,6 +13,11 @@ naming:
 # находки этого правила намеренно НЕ грандфазерятся (в отличие от встроенных правил из P1.T11).
 aniko:
   active: true
+  # P18.T6: clearAndSetSemantics в modifier M3-кнопки/переключателя стирает его OnClick для скринридера.
+  ClearedSemanticsOnClickable:
+    active: true
+    excludes:
+      - "**/src/*[Tt]est*/**"
   ForbiddenCyrillicStringLiteral:
     active: true
     # Тестам можно (не UI, не пользовательский текст) — единый glob ловит все варианты имён

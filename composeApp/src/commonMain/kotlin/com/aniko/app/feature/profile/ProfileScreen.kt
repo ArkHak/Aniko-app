@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -246,7 +247,7 @@ private fun ProfileTopBarActions(
     IconButton(
         onClick = onNotificationsClick,
         modifier =
-            Modifier.clearAndSetSemantics {
+            Modifier.semantics {
                 contentDescription = strings.notificationsIconContentDescription
             },
     ) {
@@ -260,7 +261,7 @@ private fun ProfileTopBarActions(
     }
     IconButton(
         onClick = onSettingsClick,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = strings.settingsTitle },
+        modifier = Modifier.semantics { contentDescription = strings.settingsTitle },
     ) {
         AnixIcon(name = "settings", contentDescription = null, filled = true)
     }

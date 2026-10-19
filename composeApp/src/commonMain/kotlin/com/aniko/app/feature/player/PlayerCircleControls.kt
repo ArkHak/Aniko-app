@@ -10,8 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.aniko.ui.component.AnixIcon
 import com.aniko.ui.theme.AnixThemeTokens
@@ -77,9 +77,9 @@ internal fun PlayerIconCircle(
  * видимая подложка — вложенный [PlayerIconCircle] фиксированного [diameter] (макет Claude Design
  * рисует именно круг заданного размера, а не растянутый на весь тач-таргет).
  *
- * `clearAndSetSemantics` вместо `contentDescription` на иконке: `IconButton` не сливает описание
- * вложенного узла в свой кликабельный узел (Фаза 11, T9, подтверждено на устройстве) — тот же
- * паттерн, что и у остальных M3-кнопок проекта.
+ * Подпись — `semantics` на самой кнопке, а не `contentDescription` на иконке: `IconButton` не
+ * сливает описание вложенного узла в свой кликабельный узел (Фаза 11, T9, подтверждено на
+ * устройстве). Не `clearAndSetSemantics` — тот стёр бы OnClick кнопки для скринридера (P18.T6).
  *
  * @param contentDescription озвучка кнопки для скринридера (обязательна: кнопка без подписи).
  * @param tint цвет иконки — по умолчанию белый оверлея; переопределяется для disabled-состояний
@@ -105,7 +105,7 @@ internal fun PlayerCircleIconButton(
         modifier =
             Modifier
                 .size(maxOf(AnixThemeTokens.dimens.minTouchTarget, diameter))
-                .clearAndSetSemantics { this.contentDescription = contentDescription },
+                .semantics { this.contentDescription = contentDescription },
     ) {
         PlayerIconCircle(
             iconName = iconName,

@@ -24,8 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.data.librarypreferences.LibraryViewMode
 import com.aniko.data.paging.PagingState
@@ -283,10 +283,11 @@ private fun LibraryToolbar(
             if (tab != LibraryTab.History) {
                 // Подтверждено на устройстве (Фаза 11, T9): IconButton не сливает
                 // Icon.contentDescription в свой кликабельный узел (тот же паттерн, что и остальные
-                // M3-компоненты этой фазы) — явный clearAndSetSemantics на самом IconButton.
+                // M3-компоненты этой фазы) — подпись через `semantics` на самом IconButton (не
+                // `clearAndSetSemantics`: тот стёр бы OnClick кнопки, P18.T6).
                 IconButton(
                     onClick = onReverseClick,
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = strings.libraryReverseSort },
+                    modifier = Modifier.semantics { contentDescription = strings.libraryReverseSort },
                 ) {
                     AnixIcon(
                         name = "swap_vert",

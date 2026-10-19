@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -323,7 +324,7 @@ private fun WatchAndFavoriteRow(
             // Icon.contentDescription в свой кликабельный узел.
             IconButton(
                 onClick = onToggleFavorite,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = favoriteDescription },
+                modifier = Modifier.semantics { contentDescription = favoriteDescription },
             ) {
                 AnixIcon(
                     name = "favorite",
@@ -339,7 +340,7 @@ private fun WatchAndFavoriteRow(
             }
             IconButton(
                 onClick = onShareClick,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = strings.shareButtonContentDescription },
+                modifier = Modifier.semantics { contentDescription = strings.shareButtonContentDescription },
             ) {
                 AnixIcon(name = "share", contentDescription = null, filled = true)
             }
@@ -1005,7 +1006,7 @@ private fun HeroActionsRow(
                 if (release.isFavorite) strings.commonRemoveFromFavorites else strings.commonAddToFavorites
             IconButton(
                 onClick = onToggleFavorite,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = favoriteDescription },
+                modifier = Modifier.semantics { contentDescription = favoriteDescription },
             ) {
                 AnixIcon(
                     name = "favorite",
@@ -1021,7 +1022,7 @@ private fun HeroActionsRow(
             }
             IconButton(
                 onClick = onShareClick,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = strings.shareButtonContentDescription },
+                modifier = Modifier.semantics { contentDescription = strings.shareButtonContentDescription },
             ) {
                 AnixIcon(name = "share", contentDescription = null, filled = true)
             }

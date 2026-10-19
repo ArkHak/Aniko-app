@@ -97,7 +97,10 @@ class LibraryAddSmokeTest {
             // есть сам пункт меню, а не случайное совпадение текста.
             onNode(hasText("Watching") and hasClickAction()).performClick()
 
-            // После выбора кнопка озвучивает уже текущий статус вместо плейсхолдера.
+            // После выбора кнопка озвучивает уже текущий статус вместо плейсхолдера. Статус приходит
+            // из БД через Flow на IO-диспетчере, который idling-механизм теста не отслеживает, —
+            // ждём явно, а не проверяем в следующем кадре.
+            awaitContentDescription("Watching")
             onNodeWithContentDescription("Watching").assertIsDisplayed()
         }
     }
@@ -120,6 +123,7 @@ class LibraryAddSmokeTest {
 
             onNodeWithContentDescription("Add to list").performScrollTo().performClick()
             onNode(hasText("Plan to Watch") and hasClickAction()).performClick()
+            awaitContentDescription("Plan to Watch")
             onNodeWithContentDescription("Plan to Watch").assertIsDisplayed()
 
             // Нижняя навигация видна только на корневых вкладках (см.
@@ -240,3 +244,11 @@ private fun SkikoComposeUiTest.assertReleaseRowAbsent() {
     awaitReleaseRow(present = false)
     onNodeWithText("List is empty").assertIsDisplayed()
 }
+
+private const val STATUS_WAIT_MS = 5_000L
+
+@OptIn(ExperimentalTestApi::class)
+private fun SkikoComposeUiTest.awaitContentDescription(description: String) =
+    waitUntil(timeoutMillis = STATUS_WAIT_MS) {
+        onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+    }

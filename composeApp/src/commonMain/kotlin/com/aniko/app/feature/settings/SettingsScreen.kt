@@ -279,7 +279,7 @@ private fun SettingsTopBar(onBack: () -> Unit) {
             // Icon.contentDescription в свой кликабельный узел.
             IconButton(
                 onClick = onBack,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = strings.backContentDescription },
+                modifier = Modifier.semantics { contentDescription = strings.backContentDescription },
             ) {
                 AnixIcon(name = "arrow_back", contentDescription = null)
             }

@@ -30,6 +30,7 @@ import okio.Path.Companion.toPath
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.io.File
+import java.util.Properties
 
 /**
  * In-memory [SecureTokenStorage] для тестов — не трогает системный Keychain/Keystore процесса, на
@@ -90,7 +91,14 @@ private fun tempFileDatabaseDriverFactory(): DatabaseDriverFactory =
     object : DatabaseDriverFactory {
         override fun create(): SqlDriver {
             val file = File.createTempFile("aniko-smoke-", ".db").apply { deleteOnExit() }
-            return JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}").also { AnikoDatabase.Schema.create(it) }
+            // Без fsync и с журналом в памяти: файл временный, а лишняя медленность записи на диск
+            // только растягивает асинхронные обновления UI из БД в тестах.
+            val properties =
+                Properties().apply {
+                    put("synchronous", "OFF")
+                    put("journal_mode", "MEMORY")
+                }
+            return JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}", properties).also { AnikoDatabase.Schema.create(it) }
         }
     }
 

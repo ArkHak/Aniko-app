@@ -51,8 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -968,14 +968,14 @@ private fun OverlayIconButton(
         onClick = onClick,
         enabled = enabled,
         // Тач-таргет не меньше рекомендованного минимума даже у мелких иконок — оверлей
-        // нажимают вслепую, глядя на видео, а не на кнопку. `clearAndSetSemantics` вместо
+        // нажимают вслепую, глядя на видео, а не на кнопку. Подпись — `semantics` на кнопке, а не
         // contentDescription на Icon (Фаза 11, T9, подтверждено на устройстве): IconButton не
-        // сливает его в свой кликабельный узел — тот же паттерн, что и остальные M3-компоненты
-        // этой фазы (см. AnixNavigationBar.kt/ChipRow.kt/LibraryScreen.kt).
+        // сливает его в свой кликабельный узел. Не `clearAndSetSemantics` — тот стёр бы OnClick
+        // кнопки для скринридера (P18.T6, detekt `ClearedSemanticsOnClickable`).
         modifier =
             modifier
                 .size(maxOf(dimens.minTouchTarget, iconSize + dimens.spaceM))
-                .clearAndSetSemantics { this.contentDescription = buttonDescription },
+                .semantics { this.contentDescription = buttonDescription },
     ) {
         AnixIcon(
             name = iconName,
