@@ -77,14 +77,20 @@ class ReleaseRepository(
     suspend fun interesting(): List<InterestingBanner> = releaseApi.discoverInteresting().content.map { it.toDomain() }
 
     /** Готовый пагинатор для экрана поиска — новый на каждый поисковый запрос. */
-    fun searchPaginator(query: String): Paginator<Release> = Paginator { page -> search(query, page) }
+    fun searchPaginator(query: String): Paginator<Release> =
+        Paginator(keyOf = { it.id }) { page ->
+            search(query, page)
+        }
 
     /**
      * Готовый пагинатор каталога с расширенным фильтром (`POST filter/{page}`).
      * `CatalogSort` → `FilterRequestDto.sort` намеренно ограничен 4 значениями из мокапа
      * (desc-варианты) — см. KDoc `CatalogSort`.
      */
-    fun filterPaginator(filter: CatalogFilter): Paginator<Release> = Paginator { page -> filter(filter, page) }
+    fun filterPaginator(filter: CatalogFilter): Paginator<Release> =
+        Paginator(keyOf = { it.id }) { page ->
+            filter(filter, page)
+        }
 
     private suspend fun filter(
         filter: CatalogFilter,

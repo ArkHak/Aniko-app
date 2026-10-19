@@ -11,7 +11,7 @@ import com.aniko.model.Paged
 class FeedRepository(
     private val api: FeedApi,
 ) {
-    fun feedPaginator(): Paginator<Article> = Paginator(fetch = ::fetchFeedPage)
+    fun feedPaginator(): Paginator<Article> = Paginator(keyOf = { it.id }, fetch = ::fetchFeedPage)
 
     private suspend fun fetchFeedPage(page: Int): Paged<Article> {
         val response = api.latestArticles(page)

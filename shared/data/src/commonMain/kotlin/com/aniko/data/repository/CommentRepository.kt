@@ -20,7 +20,7 @@ class CommentRepository(
         releaseId: Int,
         sort: Int = 0,
     ): Paginator<ReleaseComment> =
-        Paginator { page ->
+        Paginator(keyOf = { it.id }) { page ->
             commentApi.comments(releaseId.toLong(), page, sort).toDomain { it.toDomain() }
         }
 

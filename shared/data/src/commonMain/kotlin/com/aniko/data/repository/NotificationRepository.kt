@@ -22,7 +22,11 @@ class NotificationRepository(
     private val syncStore: NotificationSyncStore,
 ) {
     /** Готовый пагинатор общей ленты уведомлений (`GET notification/all/{page}`). */
-    fun notificationsPaginator(): Paginator<AppNotification> = Paginator(fetch = ::fetchNotificationsPage)
+    fun notificationsPaginator(): Paginator<AppNotification> =
+        Paginator(
+            keyOf = { it.id },
+            fetch = ::fetchNotificationsPage,
+        )
 
     private suspend fun fetchNotificationsPage(page: Int): Paged<AppNotification> {
         val response = api.all(page)

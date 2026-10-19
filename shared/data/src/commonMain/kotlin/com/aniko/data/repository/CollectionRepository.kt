@@ -11,7 +11,7 @@ import com.aniko.model.Paged
 class CollectionRepository(
     private val api: CollectionApi,
 ) {
-    fun collectionsPaginator(): Paginator<AnixCollection> = Paginator(fetch = ::fetchCollectionsPage)
+    fun collectionsPaginator(): Paginator<AnixCollection> = Paginator(keyOf = { it.id }, fetch = ::fetchCollectionsPage)
 
     private suspend fun fetchCollectionsPage(page: Int): Paged<AnixCollection> {
         val response = api.collections(page)

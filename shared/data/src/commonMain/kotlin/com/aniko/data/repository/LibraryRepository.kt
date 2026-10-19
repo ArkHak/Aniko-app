@@ -238,7 +238,7 @@ class LibraryRepository(
         status: ListStatus,
         sort: () -> Int = defaultSort,
     ): Paginator<Release> =
-        Paginator { page ->
+        Paginator(keyOf = { it.id }) { page ->
             myList(status, page, sort()).withWatchedPositions().syncToLocalCache(status = status)
         }
 
@@ -327,7 +327,7 @@ class LibraryRepository(
 
     /** Готовый пагинатор для экрана избранного. [sort] — см. KDoc [listPaginator], тот же смысл. */
     fun favoritesPaginator(sort: () -> Int = defaultSort): Paginator<Release> =
-        Paginator { page ->
+        Paginator(keyOf = { it.id }) { page ->
             favorites(page, sort()).withWatchedPositions().syncToLocalCache(isFavorite = true)
         }
 
@@ -378,7 +378,10 @@ class LibraryRepository(
      * [listPaginator]/[favoritesPaginator], у истории нет «своего» статуса — релиз в ней может
      * лежать в любом списке или ни в одном), см. KDoc [syncToLocalCache].
      */
-    fun historyPaginator(): Paginator<Release> = Paginator { page -> history(page).syncToLocalCache() }
+    fun historyPaginator(): Paginator<Release> =
+        Paginator(keyOf = { it.id }) { page ->
+            history(page).syncToLocalCache()
+        }
 
     /**
      * «Продолжить смотреть» на Главной: личная история (`history/{page}`, от свежих к старым) без
@@ -392,7 +395,7 @@ class LibraryRepository(
      * целиком ушедшая в фильтр, иначе оборвала бы ленту.
      */
     fun continueWatchingPaginator(): Paginator<Release> =
-        Paginator { page ->
+        Paginator(keyOf = { it.id }) { page ->
             val paged = history(page).syncToLocalCache()
             Paged(
                 items = paged.items.filter { it.isContinueWatchingCandidate() },
