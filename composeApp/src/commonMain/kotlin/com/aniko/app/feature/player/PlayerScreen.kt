@@ -504,11 +504,14 @@ fun PlayerScreen(
                         // грузится несколько секунд, а до готовности фрейма `play` уходит в никуда.
                         // Только до ПЕРВОГО старта — дальше пауза пользователя не перебивается.
                         // Автозапуск сдался, а видео так и нет — экран покажет «источник недоступен».
+                        // Без движка (Desktop без VLC) запускать нечего: цикл прекращается, не «сдаваясь»,
+                        // иначе ошибка источника перекрыла бы «Скачать VLC» (P18.T13).
                         var autostartGaveUp by remember(source.url) { mutableStateOf(false) }
                         LaunchedEffect(source.url, controller) {
                             val deadline = AUTOSTART_TIMEOUT_MS / AUTOSTART_RETRY_MS
                             var attempt = 0
                             while (isActive && attempt < deadline && !controller.state.value.isPlaying) {
+                                if (controller.state.value.engineProblem != null) return@LaunchedEffect
                                 // Реклама хоста: не трогаем плеер и не считаем её время в таймаут
                                 // (длинная реклама иначе выглядела бы как «источник недоступен»).
                                 if (!controller.state.value.isAdPlaying) {
@@ -673,7 +676,11 @@ fun PlayerScreen(
                                         viewModel::switchToAlternativeSource.takeIf { state.alternativeSource != null }
                                     val sourceFailed =
                                         videoState.engineProblem == PlaybackEngineProblem.SourceUnavailable ||
-                                            (autostartGaveUp && !videoState.isVideoFound)
+                                            (
+                                                autostartGaveUp &&
+                                                    !videoState.isVideoFound &&
+                                                    videoState.engineProblem == null
+                                            )
                                     val videoAreaModifier =
                                         Modifier
                                             .fillMaxWidth()

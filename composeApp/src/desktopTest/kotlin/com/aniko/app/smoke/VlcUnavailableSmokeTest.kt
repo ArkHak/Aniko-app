@@ -1,5 +1,6 @@
 package com.aniko.app.smoke
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.aniko.app.smoke.fixtures.ApiFixtures
 import com.aniko.ui.testing.AnixTestTags
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * Issue #108 — на Mac нет VLC: экран плеера объясняет причину и предлагает «Скачать VLC», а не падает.
@@ -56,14 +58,30 @@ class VlcUnavailableSmokeTest {
                 // assertExists, а не assertIsDisplayed: область видео в тестовом окне может быть нулевой высоты.
                 onNodeWithText(VLC_MESSAGE_FRAGMENT, substring = true).assertExists()
                 onNodeWithContentDescription("Download VLC").assertExists()
+
+                // P18.T13: автозапуск без движка не «сдаётся» через 20 с с «источник недоступен» —
+                // иначе ошибка источника перекрывает объяснение и кнопку «Скачать VLC».
+                mainClock.advanceTimeBy(AUTOSTART_TIMEOUT_WITH_MARGIN_MS)
+                waitForIdle()
+                assertNoNodeWithText(SOURCE_FAILED_TITLE)
+                onNodeWithContentDescription("Download VLC").assertExists()
             }
         } finally {
             System.clearProperty(VLC_UNAVAILABLE_PROPERTY)
         }
     }
 
+    private fun ComposeUiTest.assertNoNodeWithText(text: String) {
+        assertTrue(
+            onAllNodesWithText(text).fetchSemanticsNodes().isEmpty(),
+            "\"$text\" must not replace the VLC-required state",
+        )
+    }
+
     private companion object {
         const val VLC_UNAVAILABLE_PROPERTY = "aniko.playerTestVlcUnavailable"
         const val VLC_MESSAGE_FRAGMENT = "needs VLC"
+        const val SOURCE_FAILED_TITLE = "Couldn't load the video"
+        const val AUTOSTART_TIMEOUT_WITH_MARGIN_MS = 25_000L
     }
 }
