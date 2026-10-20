@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.aniko.ui.theme.AnixThemeTokens
+import kotlinx.coroutines.delay
 
 /**
  * Прогресс-бар плеера с перемоткой drag'ом и тапом (часть P8.T3).
@@ -71,6 +72,14 @@ internal fun PlayerProgressBar(
         // `Long.absoluteValue` не тянем ради одного сравнения — диапазон и так симметричен.
         val settled = (currentTimeMs - pending) in -SEEK_SETTLE_MS..SEEK_SETTLE_MS
         if (settled) pendingSeekMs = null
+    }
+
+    // Плеер может так и не дойти до цели (перемотка проигнорирована, позиция не пришла) — ползунок
+    // не замирает на ней навсегда (P18.T15).
+    LaunchedEffect(pendingSeekMs) {
+        if (pendingSeekMs == null) return@LaunchedEffect
+        delay(PENDING_SEEK_TIMEOUT_MS)
+        pendingSeekMs = null
     }
 
     fun commit(targetMs: Long) {
@@ -192,6 +201,9 @@ internal fun formatPlaybackTime(millis: Long): String {
 
 /** Насколько близко подтверждённая позиция должна подойти к запрошенной, чтобы снять ползунок. */
 private const val SEEK_SETTLE_MS = 1_500L
+
+/** Сколько ползунок держит цель перемотки, если плеер не подтвердил позицию. */
+private const val PENDING_SEEK_TIMEOUT_MS = 3_000L
 
 private const val INACTIVE_TRACK_ALPHA = 0.25f
 private const val DISABLED_TRACK_ALPHA = 0.15f

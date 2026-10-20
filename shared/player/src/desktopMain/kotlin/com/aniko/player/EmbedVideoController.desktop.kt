@@ -150,7 +150,11 @@ actual class EmbedVideoController actual constructor() {
 
             override fun stopped(mp: MediaPlayer) = updateUnlessSwitching { it.copy(isPlaying = false) }
 
-            override fun finished(mp: MediaPlayer) = updateUnlessSwitching { it.copy(isPlaying = false) }
+            // Позиция доводится до длительности: `timeChanged` прорежен до ~4 Гц и последний эмит
+            // бывает за доли секунды до конца — автопереход/«досмотрено» по `currentTimeMs` иначе
+            // могли не сработать (P18.T14).
+            override fun finished(mp: MediaPlayer) =
+                updateUnlessSwitching { it.copy(isPlaying = false, currentTimeMs = it.durationMs ?: it.currentTimeMs) }
 
             // Единственный сигнал, что libVLC ПОЛУЧИЛ резолвнутый URL, но не смог его реально
             // проиграть (неподдерживаемый формат/403 без верного Referer/битая ссылка,
@@ -330,19 +334,34 @@ actual class EmbedVideoController actual constructor() {
 
     actual fun play() {
         submitToPlayer { it.controls().play() }
+        mediaPlayer?.let { player -> post(player) { it.onUserPlayIntent(playing = true) } }
     }
 
     actual fun pause() {
         submitToPlayer { it.controls().setPause(true) }
+        mediaPlayer?.let { player -> post(player) { it.onUserPlayIntent(playing = false) } }
     }
 
     actual fun togglePlayPause() {
         if (stateFlow.value.isPlaying) pause() else play()
     }
 
+    /**
+     * Позиция отражается сразу ([reflectSeek]), но поток, ещё не готовый к перемотке (медиа не
+     * разобрано), `setTime` молча игнорирует — тогда состояние возвращается к реальной позиции
+     * плеера. Иначе проверка «продолжение встало» в `PlayerScreen` видела отражённую цель и не
+     * повторяла перемотку (P18.T14).
+     */
     actual fun seekTo(positionMs: Long) {
         val target = positionMs.coerceAtLeast(0L)
-        submitToPlayer { it.controls().setTime(target) }
+        submitToPlayer { player ->
+            if (player.status().isSeekable) {
+                player.controls().setTime(target)
+            } else {
+                val actual = player.status().time().coerceAtLeast(0L)
+                updateUnlessSwitching { it.copy(currentTimeMs = actual) }
+            }
+        }
         reflectSeek(target)
     }
 

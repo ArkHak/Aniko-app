@@ -147,6 +147,12 @@ internal class QualitySwitchCoordinator(
         /** Сколько `load` ещё не подтверждены событием `mediaChanged` (см. [onMediaChanged]). */
         var pendingMediaChanges: Int = 0
         var isRollback: Boolean = false
+
+        /**
+         * Играть или стоять на паузе после смены: из [snapshot], пока пользователь не нажал
+         * play/pause во время смены ([onUserPlayIntent]) — тогда его последнее нажатие.
+         */
+        var playIntent: Boolean = snapshot.isPlaying
     }
 
     /**
@@ -205,6 +211,15 @@ internal class QualitySwitchCoordinator(
         publish()
     }
 
+    /**
+     * Пользователь нажал play ([playing] = `true`) или паузу во время смены качества: события плеера
+     * в это время в UI не доходят, а новый поток стартует по снимку — без этого пауза терялась
+     * (P18.T14). Вне смены — no-op: команду и так исполнил сам плеер.
+     */
+    fun onUserPlayIntent(playing: Boolean) {
+        attempt?.playIntent = playing
+    }
+
     /** libVLC подтвердил смену медиа: одна из ожидаемых загрузок «дошла» до плеера. */
     fun onMediaChanged() {
         val active = attempt ?: return
@@ -254,7 +269,7 @@ internal class QualitySwitchCoordinator(
         active.token = ++nextToken
         active.pendingMediaChanges++
         val snapshot = active.snapshot
-        val accepted = engine.load(url, snapshot.positionMs, startPaused = !snapshot.isPlaying)
+        val accepted = engine.load(url, snapshot.positionMs, startPaused = !active.playIntent)
         if (accepted) {
             engine.scheduleTimeout(active.token, switchTimeoutMs)
         } else {
@@ -276,8 +291,13 @@ internal class QualitySwitchCoordinator(
         snapshot.rate?.takeIf { it != 1f }?.let(engine::setRate)
         snapshot.volume?.let(engine::setVolume)
         snapshot.isMuted?.let(engine::setMuted)
-        // Явная идемпотентная пауза: `:start-paused` игнорируется частью потоков.
-        if (!snapshot.isPlaying) engine.setPaused(true)
+        // Явная идемпотентная пауза: `:start-paused` игнорируется частью потоков. Play во время смены,
+        // начатой на паузе, снимает паузу снимка.
+        if (!active.playIntent) {
+            engine.setPaused(true)
+        } else if (!snapshot.isPlaying) {
+            engine.setPaused(false)
+        }
         attempt = null
         current = active.target
         failure = if (active.isRollback) QualitySwitchFailure(++failureCount, active.requested, active.target) else null

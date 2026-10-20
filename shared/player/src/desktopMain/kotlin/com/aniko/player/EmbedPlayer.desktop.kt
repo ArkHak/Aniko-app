@@ -20,6 +20,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import uk.co.caprica.vlcj.player.component.CallbackMediaPlayerComponent
 
@@ -167,7 +169,14 @@ private fun rememberMediaPlayerComponent(controller: EmbedVideoController?): Cal
     // EmbedVideoController, там тот же паттерн с @Suppress.
     @Suppress("InjectDispatcher")
     LaunchedEffect(Unit) {
-        creation = withContext(Dispatchers.IO) { createMediaPlayerComponent() }
+        // Создание не прерывается (нативный вызов): ушли с экрана раньше — готовый компонент
+        // освобождается, а не утекает вместе с нативным плеером (P18.T14).
+        val created = withContext(Dispatchers.IO + NonCancellable) { createMediaPlayerComponent() }
+        if (isActive) {
+            creation = created
+        } else {
+            created.getOrNull()?.releaseInBackground()
+        }
     }
     val result = creation ?: return null
     val component = result.getOrNull()

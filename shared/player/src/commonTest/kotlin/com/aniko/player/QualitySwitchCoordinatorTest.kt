@@ -184,6 +184,58 @@ class QualitySwitchCoordinatorTest {
     }
 
     @Test
+    fun pauseDuringSwitch_isKeptAfterNewStreamStarts() {
+        // P18.T14: события плеера во время смены в UI не доходят, а новый поток стартовал по снимку
+        // «играет» — пауза пользователя терялась.
+        startOn("720p")
+        coordinator.request("480p")
+        coordinator.onUserPlayIntent(playing = false)
+        engine.calls.clear()
+
+        libVlcStartsPlaying()
+
+        assertEquals(listOf("paused(true)"), engine.calls)
+    }
+
+    @Test
+    fun playDuringSwitchStartedOnPause_resumesPlayback() {
+        startOn("720p")
+        engine.snapshotToReturn = PlaybackSnapshot(positionMs = 61_500L, isPlaying = false)
+        coordinator.request("480p")
+        coordinator.onUserPlayIntent(playing = true)
+        engine.calls.clear()
+
+        libVlcStartsPlaying()
+
+        // Перед этим — страховочная перемотка к позиции снимка (фейковый движок сообщает другую).
+        assertEquals("paused(false)", engine.calls.last())
+        assertFalse("paused(true)" in engine.calls)
+    }
+
+    @Test
+    fun pauseDuringSwitch_rollbackStreamStartsPaused() {
+        startOn("720p")
+        coordinator.request("480p")
+        coordinator.onUserPlayIntent(playing = false)
+        engine.calls.clear()
+
+        coordinator.onMediaChanged()
+        coordinator.onError()
+
+        assertEquals(listOf("load(https://cdn/720.m3u8,125000,paused=true)"), engine.calls)
+    }
+
+    @Test
+    fun playIntentWithoutSwitch_isNoOp() {
+        startOn("720p")
+
+        coordinator.onUserPlayIntent(playing = false)
+
+        assertEquals(emptyList(), engine.calls)
+        assertEquals(emptyList(), states)
+    }
+
+    @Test
     fun success_restoresRateVolumeMuteAndPause_thenPublishesNewQuality() {
         startOn("720p")
         engine.snapshotToReturn =
