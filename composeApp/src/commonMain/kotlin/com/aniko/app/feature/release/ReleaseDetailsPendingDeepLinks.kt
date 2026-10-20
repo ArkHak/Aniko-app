@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.aniko.model.Release
 import com.aniko.model.VoiceType
@@ -58,7 +58,9 @@ internal fun ReleaseDetailsPendingDeepLinks(
  *
  * Срабатывает максимум один раз на конкретную пару [sourceId]/[position] — без флага-защёлки
  * [consumed] эффект дёргался бы повторно при каждой рекомпозиции [release] (например, после
- * toggleFavorite/changeListStatus).
+ * toggleFavorite/changeListStatus). Защёлка — `rememberSaveable`: после «назад» из открытого
+ * плеера экран тайтла компонуется заново, и обычный `remember` открывал плеер снова — плеер
+ * зацикливался (P18.T17). Сохранённое состояние маршрута переживает уход в плеер и возврат.
  */
 @Suppress("LongParameterList", "ReturnCount") // 6 параметров ровно по числу входов (id/релиз/пара
 // deep-link-параметров/резолвер/колбэк), 3 guard clauses читаются линейно — то же обоснование,
@@ -72,14 +74,18 @@ internal fun HandlePendingEpisodeDeepLink(
     resolve: suspend (sourceId: Int, position: Int) -> PlayTarget?,
     onResolved: (PlayTarget) -> Unit,
 ) {
-    var consumed by remember(releaseId, sourceId, position) { mutableStateOf(false) }
-    if (consumed) return
+    var consumed by rememberSaveable(releaseId, sourceId, position) { mutableStateOf(false) }
     if (sourceId == null || position == null) return
     if (release == null) return
 
+    // Защёлка проверяется ВНУТРИ эффекта и ставится после резолва: раньше `consumed = true` до
+    // запроса вызывал рекомпозицию с `return` выше эффекта — эффект уходил из композиции, и
+    // резолв отменялся (`LeftCompositionCancellationException`), плеер не открывался вовсе
+    // (живая проверка на iOS 2026-10-20; на MockEngine ответ успевал раньше рекомпозиции).
     LaunchedEffect(releaseId, sourceId, position) {
-        consumed = true
+        if (consumed) return@LaunchedEffect
         val target = resolve(sourceId, position)
+        consumed = true
         if (target != null) onResolved(target)
     }
 }
@@ -114,7 +120,9 @@ internal fun HandlePendingVoiceTypeDeepLink(
     selectedTypeId: Int?,
     selectVoiceType: (Int) -> Unit,
 ) {
-    var consumed by remember(releaseId, typeId) { mutableStateOf(false) }
+    // `rememberSaveable` — по той же причине, что у [HandlePendingEpisodeDeepLink]: возврат на экран
+    // не должен второй раз перебивать выбор озвучки.
+    var consumed by rememberSaveable(releaseId, typeId) { mutableStateOf(false) }
     if (consumed) return
     if (typeId == null) return
     if (voiceTypes.isEmpty()) return

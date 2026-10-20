@@ -19,7 +19,9 @@ class MainActivity : ComponentActivity() {
             // (`window.__anikoDebugChrome` в EmbedVideoBridge) возможен только с этим флагом.
             android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         }
-        dispatchDeepLink(intent)
+        // Пересоздание активити (поворот, смена темы) приносит тот же intent: повторный dispatch снова
+        // открыл бы серию из deep link поверх восстановленного стека (P18.T17).
+        if (savedInstanceState == null) dispatchDeepLink(intent)
         setContent {
             App()
         }
