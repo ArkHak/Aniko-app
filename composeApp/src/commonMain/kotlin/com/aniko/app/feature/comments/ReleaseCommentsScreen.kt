@@ -26,8 +26,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
 import com.aniko.app.navigation.LocalTitleNavigator
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.app.ui.toContentState
-import com.aniko.model.AnixError
+import com.aniko.app.ui.toUserMessage
 import com.aniko.model.ReleaseComment
 import com.aniko.ui.component.AnixContentSlot
 import com.aniko.ui.component.AnixIcon
@@ -59,16 +60,16 @@ fun ReleaseCommentsScreen(
     val dimens = AnixThemeTokens.dimens
     val titleNavigator = LocalTitleNavigator.current
 
-    // См. `HomeScreen` (P5.T8) — тот же нерешённый пока случай: `SnackbarHostState` сейчас приватен
-    // `AnixSessionGate` (App.kt) и не прокинут в feature-пакеты; вне территории этого трека давать
-    // ему выход наружу — эффект пока молча игнорируется, как и в `HomeScreen`.
+    // P2.T10: эффект несёт только доменную AnixError — текст выбирает экран; показ — снекбаром
+    // общего хоста приложения (P18.T21, раньше эффект молча выбрасывался).
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is CommentsEffect.ShowError -> Unit
+            is CommentsEffect.ShowError -> showError(effect.error)
         }
     }
 
-    val contentState = state.paging.toContentState { error -> error.toDisplayMessage(strings) }
+    val contentState = state.paging.toContentState { error -> error.toUserMessage(strings) }
 
     Column(modifier = modifier.fillMaxSize().testTag(AnixTestTags.RELEASE_COMMENTS_SCREEN_ROOT)) {
         CommentsTopBar(title = strings.commentsTitle, onBack = { titleNavigator.back() })
@@ -219,16 +220,6 @@ private fun CommentsSort.label(strings: Strings): String =
     when (this) {
         CommentsSort.NEWEST -> strings.commentsSortNewest
         CommentsSort.OLDEST -> strings.commentsSortOldest
-    }
-
-/** `P2.T10`: `AnixError.message` — технический текст для логов, не для UI (см. KDoc `AnixError`).
- *  `homeSectionLoadError` ("Couldn't load" / "Не удалось загрузить") — тот же нейтральный generic-
- *  фолбэк, что уже используют `HomeScreen`/`LibraryScreen` для непредвиденных ошибок. */
-private fun AnixError.toDisplayMessage(strings: Strings): String =
-    when (this) {
-        is AnixError.Network -> strings.commonErrorNoConnection
-        is AnixError.Unauthorized -> strings.commonErrorUnauthorized
-        else -> strings.homeSectionLoadError
     }
 
 private const val COMMENTS_PREFETCH_THRESHOLD = 6

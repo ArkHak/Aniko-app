@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.app.ui.toContentState
 import com.aniko.model.AnixCollection
 import com.aniko.model.AnixError
@@ -64,9 +65,11 @@ fun CollectionsScreen(
     val strings = LocalStrings.current
     val dimens = AnixThemeTokens.dimens
 
+    // P18.T21: ошибка — снекбаром общего хоста приложения.
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is CollectionsEffect.ShowError -> Unit
+            is CollectionsEffect.ShowError -> showError(effect.error)
         }
     }
 

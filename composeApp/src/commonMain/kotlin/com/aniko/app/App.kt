@@ -56,6 +56,7 @@ import com.aniko.app.navigation.parseCatalogFilterLink
 import com.aniko.app.navigation.parseDeepLink
 import com.aniko.app.navigation.rememberDetailPaneStacks
 import com.aniko.app.navigation.rememberTitleNavigator
+import com.aniko.app.ui.LocalAppSnackbarHostState
 import com.aniko.data.locale.LocaleStore
 import com.aniko.data.repository.AuthRepository
 import com.aniko.data.repository.NotificationRepository
@@ -214,13 +215,15 @@ private fun AnixSessionGate(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        when (sessionState) {
-            SessionState.Loading -> AnixLoadingState(modifier = Modifier.fillMaxSize())
-            SessionState.Unauthorized -> AuthFlow()
-            is SessionState.Authorized -> {
-                AnixAppScaffold(localeStore, themeStore, onBackHandlerReady)
-                // Проверка обновлений и диалог — только внутри сессии (поверх экрана входа не нужны).
-                UpdateHost()
+        CompositionLocalProvider(LocalAppSnackbarHostState provides snackbarHostState) {
+            when (sessionState) {
+                SessionState.Loading -> AnixLoadingState(modifier = Modifier.fillMaxSize())
+                SessionState.Unauthorized -> AuthFlow()
+                is SessionState.Authorized -> {
+                    AnixAppScaffold(localeStore, themeStore, onBackHandlerReady)
+                    // Проверка обновлений и диалог — только внутри сессии (поверх экрана входа не нужны).
+                    UpdateHost()
+                }
             }
         }
 

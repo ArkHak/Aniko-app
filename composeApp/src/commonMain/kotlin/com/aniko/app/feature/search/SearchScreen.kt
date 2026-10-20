@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.component.ExpandedScreenTitle
@@ -49,12 +50,12 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // P2.T10/см. HomeScreen (тот же паттерн и причина): эффект несёт только доменную AnixError,
-    // локализованный снекбар — TODO, когда SnackbarHostState станет доступен экрану (вне
-    // территории трека B — не трогаем App.kt).
+    // P2.T10: эффект несёт только доменную AnixError — текст выбирает экран; показ — снекбаром
+    // общего хоста приложения (P18.T21, раньше эффект молча выбрасывался).
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is SearchEffect.ShowError -> Unit
+            is SearchEffect.ShowError -> showError(effect.error)
         }
     }
 

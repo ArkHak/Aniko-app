@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.app.ui.toContentState
 import com.aniko.model.AnixError
 import com.aniko.model.Article
@@ -65,11 +66,12 @@ fun FeedScreen(
     val strings = LocalStrings.current
     val dimens = AnixThemeTokens.dimens
 
-    // См. `NotificationsScreen`/`ReleaseCommentsScreen` — тот же нерешённый пока случай:
-    // `SnackbarHostState` не прокинут в feature-пакеты, эффект пока молча игнорируется.
+    // P2.T10: эффект несёт только доменную AnixError — текст выбирает экран; показ — снекбаром
+    // общего хоста приложения (P18.T21, раньше эффект молча выбрасывался).
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is FeedEffect.ShowError -> Unit
+            is FeedEffect.ShowError -> showError(effect.error)
         }
     }
 

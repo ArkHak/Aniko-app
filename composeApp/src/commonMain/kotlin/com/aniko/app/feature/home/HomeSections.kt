@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aniko.app.ui.toUserMessage
 import com.aniko.data.paging.PagingState
 import com.aniko.model.Release
 import com.aniko.ui.adaptive.AnixWindowSize
@@ -100,7 +101,7 @@ fun ContinueWatchingSection(
 
             state.items.isEmpty() && error != null ->
                 AnixErrorState(
-                    message = error.toHomeMessage(strings),
+                    message = error.toUserMessage(strings),
                     onRetry = onRetry,
                     modifier = Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT),
                 )

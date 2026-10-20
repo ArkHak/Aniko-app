@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
 import com.aniko.app.notification.notificationTitleAndBody
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.app.ui.toContentState
 import com.aniko.model.AnixError
 import com.aniko.model.AppNotification
@@ -69,12 +70,12 @@ fun NotificationsScreen(
     val strings = LocalStrings.current
     val dimens = AnixThemeTokens.dimens
 
-    // См. `ReleaseCommentsScreen`/`HomeScreen` — тот же нерешённый пока случай: `SnackbarHostState`
-    // сейчас приватен `AnixSessionGate` (App.kt) и не прокинут в feature-пакеты, эффект пока молча
-    // игнорируется.
+    // P2.T10: эффект несёт только доменную AnixError — текст выбирает экран; показ — снекбаром
+    // общего хоста приложения (P18.T21, раньше эффект молча выбрасывался).
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is NotificationsEffect.ShowError -> Unit
+            is NotificationsEffect.ShowError -> showError(effect.error)
         }
     }
 

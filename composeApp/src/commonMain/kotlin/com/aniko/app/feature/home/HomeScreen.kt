@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.mvi.CollectEffects
+import com.aniko.app.ui.rememberErrorSnackbar
 import com.aniko.app.ui.toContentState
+import com.aniko.app.ui.toUserMessage
 import com.aniko.model.AnixError
 import com.aniko.model.InterestingBanner
 import com.aniko.model.Release
@@ -80,14 +82,12 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val windowSize = LocalAnixWindowSize.current
 
-    // P2.T10: эффект несёт только доменную AnixError — локализованный текст выбирает экран, не
-    // ViewModel. `SnackbarHostState` сейчас живёт приватно в `AnixSessionGate` (App.kt) и не
-    // прокинут сюда (вне рамок трека A — не трогаем файлы за пределами feature/home); пока это
-    // просто демонстрирует паттерн CollectEffects (P5.T7). Показ снекбара — TODO координатора,
-    // когда `SnackbarHostState` станет доступен экрану (общий хост/CompositionLocal).
+    // P2.T10: эффект несёт только доменную AnixError — текст выбирает экран; показ — снекбаром
+    // общего хоста приложения (P18.T21, раньше эффект молча выбрасывался).
+    val showError = rememberErrorSnackbar()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is HomeEffect.ShowError -> Unit
+            is HomeEffect.ShowError -> showError(effect.error)
             is HomeEffect.NavigateToRelease -> onReleaseClick(effect.releaseId)
         }
     }
@@ -220,7 +220,7 @@ private fun LazyListScope.homeContentItems(
 
     item(key = "home_hero") {
         HomeHeroSection(
-            bannerState = state.banners.toContentState { it.toHomeMessage(strings) },
+            bannerState = state.banners.toContentState { it.toUserMessage(strings) },
             onBannerClick = onReleaseClick,
             onBannerRetry = { viewModel.dispatch(HomeIntent.RetryBanners) },
             onCatalogClick = onCatalogClick,
@@ -339,7 +339,7 @@ private fun LazyListScope.homeRailItems(
     item(key = "home_top_week") {
         // Данные не изменились — тот же `discussing` (`POST discover/discussing`, замена CUT
         // «Top This Week» из аудита P0.T3), меняется только заголовок под текст макета.
-        val topWeekState = state.discussing.toContentState { it.toHomeMessage(strings) }
+        val topWeekState = state.discussing.toContentState { it.toUserMessage(strings) }
         if (windowSize == AnixWindowSize.Expanded) {
             // Desktop (Expanded): сетка 6 колонок (мокап Claude Design, строка 757) — своя
             // раскладка в `HomeSections.kt`, не `HorizontalPosterRail.gridOnExpanded`
@@ -368,7 +368,7 @@ private fun LazyListScope.homeRailItems(
     }
 
     item(key = "home_new_episodes") {
-        val newEpisodesState = state.newEpisodes.toContentState { it.toHomeMessage(strings) }
+        val newEpisodesState = state.newEpisodes.toContentState { it.toUserMessage(strings) }
         if (windowSize == AnixWindowSize.Expanded) {
             HomeRailGridSection(
                 title = strings.homeSectionNewEpisodes,
@@ -515,15 +515,6 @@ private fun HomeGreetingHeader() {
         )
     }
 }
-
-/** См. KDoc `AnixError` — только `Network`/`Unauthorized` получают специфичный текст, остальное
- *  падает на общий `homeSectionLoadError` (как и раньше вело себя `HomeScreen`, до P7.T1). */
-internal fun AnixError.toHomeMessage(strings: Strings): String =
-    when (this) {
-        is AnixError.Network -> strings.commonErrorNoConnection
-        is AnixError.Unauthorized -> strings.commonErrorUnauthorized
-        else -> strings.homeSectionLoadError
-    }
 
 /** Границы часовых интервалов приветствия Home по времени суток. */
 private const val GREETING_MORNING_START_HOUR = 5
