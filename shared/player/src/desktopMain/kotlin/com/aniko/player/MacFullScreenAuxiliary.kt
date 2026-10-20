@@ -7,11 +7,13 @@ import com.sun.jna.Function
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import java.awt.Frame
+import java.awt.KeyboardFocusManager
 import java.awt.Window
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import java.beans.PropertyChangeListener
 import java.util.Collections
 import javax.swing.Timer
 
@@ -40,6 +42,13 @@ import javax.swing.Timer
  * вживую): AppKit выравнивает уровень дочернего окна по родителю (0), поэтому после прикрепления
  * окну возвращается floating-уровень (тот же, что даёт `alwaysOnTop`), а окну с [keepOnTop] —
  * на единицу выше. Контролы всегда над видео, оба — над главным окном.
+ *
+ * Floating-уровень — над окнами ВСЕХ приложений, поэтому он держится только пока Aniko активно
+ * (P18.T9: Finder на переднем плане, главное окно под ним, а видео и контролы — поверх Finder).
+ * Ушло приложение в фон (ни одно его окно не активно) — окно опускается на обычный уровень и
+ * остаётся дочерним над главным окном, вместе с ним уходит под чужие окна; вернулось — уровень
+ * восстанавливается. Переход фокуса между окнами самого приложения (главное ↔ оверлей) на мгновение
+ * даёт «нет активного окна» — поэтому решение откладывается на [DEACTIVATE_DELAY_MS].
  *
  * @param uniqueTitle заголовок, с которым создано [window] (`Window(title = ...)`).
  * @param keepOnTop `true` — держать это окно над остальными дочерними окнами (оверлей контролов).
@@ -70,13 +79,37 @@ fun AllowMacFullScreenSpace(
                     reapply.restart()
                 }
             }
+        val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        var lowered = false
+        val lower =
+            Timer(DEACTIVATE_DELAY_MS) {
+                if (focusManager.activeWindow == null && window.isShowing) {
+                    lowered = true
+                    MacObjC.lowerToNormalLevel(childTitle = uniqueTitle)
+                }
+            }.apply { isRepeats = false }
+        val activationListener =
+            PropertyChangeListener { event ->
+                if (event.newValue == null) {
+                    lower.restart()
+                } else {
+                    lower.stop()
+                    if (lowered && window.isShowing) {
+                        lowered = false
+                        apply()
+                    }
+                }
+            }
         window.addWindowListener(listener)
         owner?.addComponentListener(ownerListener)
+        focusManager.addPropertyChangeListener(ACTIVE_WINDOW_PROPERTY, activationListener)
         if (window.isShowing) apply()
         onDispose {
             window.removeWindowListener(listener)
             owner?.removeComponentListener(ownerListener)
+            focusManager.removePropertyChangeListener(ACTIVE_WINDOW_PROPERTY, activationListener)
             reapply.stop()
+            lower.stop()
         }
     }
 }
@@ -93,13 +126,18 @@ fun isMacNativeFullScreen(window: Window): Boolean {
 
 private const val REAPPLY_DELAY_MS = 700
 
+private const val DEACTIVATE_DELAY_MS = 150
+
+private const val ACTIVE_WINDOW_PROPERTY = "activeWindow"
+
 private val IS_MAC: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
 
-/** Минимальная обвязка Objective-C runtime для этих двух операций — без лишних зависимостей. */
+/** Минимальная обвязка Objective-C runtime для этих операций — без лишних зависимостей. */
 private object MacObjC {
     private const val FULL_SCREEN_AUXILIARY = 1L shl 8
     private const val STYLE_MASK_FULL_SCREEN = 1L shl 14
     private const val NS_WINDOW_ABOVE = 1L
+    private const val NS_NORMAL_WINDOW_LEVEL = 0L
     private const val NS_FLOATING_WINDOW_LEVEL = 3L
 
     private val objc by lazy { NativeLibrary.getInstance("objc") }
@@ -124,6 +162,14 @@ private object MacObjC {
             msgSend.invokeVoid(arrayOf(owner, sel("addChildWindow:ordered:"), child, NS_WINDOW_ABOVE))
             val level = if (keepOnTop) NS_FLOATING_WINDOW_LEVEL + 1 else NS_FLOATING_WINDOW_LEVEL
             msgSend.invokeVoid(arrayOf(child, sel("setLevel:"), level))
+        }
+    }
+
+    /** Обычный уровень окна: дочернее окно остаётся над родителем, но не над чужими приложениями. */
+    fun lowerToNormalLevel(childTitle: String) {
+        runOnMainThread {
+            val child = findWindow(childTitle) ?: return@runOnMainThread
+            msgSend.invokeVoid(arrayOf(child, sel("setLevel:"), NS_NORMAL_WINDOW_LEVEL))
         }
     }
 
