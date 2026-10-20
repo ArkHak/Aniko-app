@@ -197,6 +197,13 @@ class PlayerViewModel(
     private var loadedKey: LoadKey? = null
 
     /**
+     * Ключи серий, чья точка продолжения ещё не применена (`pendingSeekToMs` выставлен, перемотка не
+     * подтверждена): под ними позиция не сохраняется. Вне `uiState` — перезагрузка (смена озвучки)
+     * сбрасывает состояние под новый ключ, а запрет для старого должен пережить её.
+     */
+    private val resumePendingKeys = mutableSetOf<PositionKey>()
+
+    /**
      * Ключ маршрута, который экран передал в [load] и который был принят: только маршрут, без
      * внутренних перезагрузок ([selectVoiceType], [retry]). Нужен, чтобы повторный вызов [load] с
      * тем же ключом (экран покинул композицию и вошёл в неё снова — поворот/ресайз, см. KDoc
@@ -235,14 +242,26 @@ class PlayerViewModel(
      * Внутренняя перезагрузка ([selectVoiceType], [retry]): сверяется с [loadedKey] (что реально
      * играет), а не с ключом маршрута, и сам маршрут не трогает.
      */
-    private fun reload(key: LoadKey) {
+    private fun reload(
+        key: LoadKey,
+        continueFromMs: Long? = null,
+    ) {
         val state = _uiState.value
         if (!shouldStartLoad(loadedKey, key, state.isLoading, state.source != null)) return
-        startLoad(key)
+        startLoad(key, continueFromMs)
     }
 
-    private fun startLoad(key: LoadKey) {
+    /**
+     * @param continueFromMs позиция, с которой продолжить вместо сохранённой под [key] (смена
+     *  озвучки посреди серии — P18.T10: у нового источника своя запись, обычно её нет, и серия
+     *  начиналась с 0:00).
+     */
+    private fun startLoad(
+        key: LoadKey,
+        continueFromMs: Long? = null,
+    ) {
         loadedKey = key
+        val carriedMs = continueFromMs?.takeIf { it >= RESUME_MIN_POSITION_MS }
 
         // Озвучка нового источника ещё не известна (её выясняет `resolveCurrentVoiceType` заново
         // по новому `sourceId`) — список типов из прошлого источника переиспользуем как есть,
@@ -254,7 +273,10 @@ class PlayerViewModel(
                 isLoading = true,
                 voiceTypes = _uiState.value.voiceTypes,
                 isFullscreen = _uiState.value.isFullscreen,
+                resumeNoticeMs = carriedMs,
+                pendingSeekToMs = carriedMs,
             )
+        if (carriedMs != null) resumePendingKeys += key.toPositionKey()
         observeWatched(key)
         observeWatchedPositions(key)
         viewModelScope.launch {
@@ -292,10 +314,13 @@ class PlayerViewModel(
         // P16.T7 — авто-продолжение: сохранённая позиция читается параллельно с кадром видео и не
         // задерживает его показ. Только при позиции дальше самого начала (см. [RESUME_MIN_POSITION_MS])
         // — иначе плашка всплывала бы на каждой почти нетронутой серии.
-        viewModelScope.launch {
-            val saved = runCatching { positionStore.load(key.toPositionKey()) }.getOrNull()
-            if (loadedKey == key && saved != null && saved >= RESUME_MIN_POSITION_MS) {
-                _uiState.update { it.copy(resumeNoticeMs = saved, pendingSeekToMs = saved) }
+        if (carriedMs == null) {
+            viewModelScope.launch {
+                val saved = runCatching { positionStore.load(key.toPositionKey()) }.getOrNull()
+                if (loadedKey == key && saved != null && saved >= RESUME_MIN_POSITION_MS) {
+                    resumePendingKeys += key.toPositionKey()
+                    _uiState.update { it.copy(resumeNoticeMs = saved, pendingSeekToMs = saved) }
+                }
             }
         }
         resolveCurrentVoiceType(key)
@@ -463,11 +488,17 @@ class PlayerViewModel(
      * «тип не из списка» — линейная цепочка условий читается лучше вложенного `when`.
      */
     @Suppress("ReturnCount")
-    fun selectVoiceType(typeId: Int) {
+    fun selectVoiceType(
+        typeId: Int,
+        playbackPositionMs: Long? = null,
+    ) {
         val key = loadedKey ?: return
         if (typeId == _uiState.value.currentVoiceType?.id) return
         if (_uiState.value.voiceTypes.none { it.id == typeId }) return // typeId не из списка озвучек этого релиза
         val episodeName = _uiState.value.episodeName
+        // Та же серия в другой озвучке продолжается с текущего места; если продолжение ещё не
+        // выполнено — с точки продолжения, а не с 0:03, до которых успело доиграть (P18.T10).
+        val continueFromMs = _uiState.value.pendingSeekToMs ?: playbackPositionMs
         _uiState.update { it.copy(isAudioSwitching = true) }
         viewModelScope.launch {
             val sources = sourcesOf(key.releaseId, typeId)
@@ -495,7 +526,7 @@ class PlayerViewModel(
             // `PlayerUiState` и сам заново подберёт тип через `resolveCurrentVoiceType` (теперь уже
             // по-настоящему — источник `newSource.id` принадлежит `typeId`, подбор найдёт его сразу).
             _uiState.update { it.copy(isAudioSwitching = false) }
-            reload(LoadKey(key.releaseId, newSource.id, matchedPosition, newSource.host))
+            reload(LoadKey(key.releaseId, newSource.id, matchedPosition, newSource.host), continueFromMs)
         }
     }
 
@@ -539,6 +570,7 @@ class PlayerViewModel(
      */
     fun onResumeStartOver() {
         val key = loadedKey ?: return
+        resumePendingKeys -= key.toPositionKey()
         _uiState.update { it.copy(resumeNoticeMs = null, pendingSeekToMs = null) }
         viewModelScope.launch { runCatching { positionStore.clear(key.toPositionKey()) } }
     }
@@ -547,6 +579,7 @@ class PlayerViewModel(
      *  авто-продолжения — снимает [PlayerUiState.pendingSeekToMs], чтобы повторная
      *  рекомпозиция не перемотала видео второй раз. */
     fun onResumeSeekConsumed() {
+        loadedKey?.let { resumePendingKeys -= it.toPositionKey() }
         _uiState.update { it.copy(pendingSeekToMs = null) }
     }
 
@@ -563,7 +596,7 @@ class PlayerViewModel(
         val key = loadedKey ?: return
         // Пока перемотка на точку продолжения не выполнена, автосохранение запрещено: видео уже
         // играет с 0, и запись затёрла бы настоящую точку resume (ревью Волны 3, P3).
-        if (_uiState.value.pendingSeekToMs != null) return
+        if (key.toPositionKey() in resumePendingKeys) return
         persistPosition(key.toPositionKey(), currentMs, durationMs)
     }
 
@@ -581,12 +614,9 @@ class PlayerViewModel(
         durationMs: Long?,
     ) {
         val positionKey = PositionKey(releaseId = releaseId, sourceId = sourceId, episodeOrdinal = position)
-        val resumePendingForSameKey =
-            _uiState.value.pendingSeekToMs != null &&
-                loadedKey?.let {
-                    it.releaseId == releaseId && it.sourceId == sourceId && it.position == position
-                } == true
-        if (resumePendingForSameKey) return
+        // По множеству ключей, а не по `uiState`: смена озвучки до перемотки уже сбросила состояние
+        // под новый ключ, и под старым записывались 0:03 вместо точки продолжения (P18.T10).
+        if (positionKey in resumePendingKeys) return
         persistPosition(positionKey, currentMs, durationMs)
     }
 

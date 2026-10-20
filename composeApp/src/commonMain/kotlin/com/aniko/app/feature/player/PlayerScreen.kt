@@ -442,7 +442,8 @@ fun PlayerScreen(
                             while (isActive) {
                                 delay(POSITION_SAVE_THROTTLE_MS)
                                 val snapshot = controller.state.value
-                                if (snapshot.isPlaying) {
+                                // Во время рекламы хоста позиция — рекламного ролика (P18.T11).
+                                if (snapshot.isPlaying && !snapshot.isAdPlaying) {
                                     viewModel.onPlaybackPositionChanged(snapshot.currentTimeMs, snapshot.durationMs)
                                 }
                             }
@@ -454,7 +455,9 @@ fun PlayerScreen(
                             controller.state.collect { snapshot ->
                                 // `isVideoFound` — сброс состояния при отцеплении моста (уход с экрана) тоже
                                 // выглядит как «играло → пауза», но с нулевой позицией: его не сохраняем.
-                                if (wasPlaying && !snapshot.isPlaying && snapshot.isVideoFound) {
+                                val realVideoPaused =
+                                    !snapshot.isPlaying && snapshot.isVideoFound && !snapshot.isAdPlaying
+                                if (wasPlaying && realVideoPaused) {
                                     viewModel.onPlaybackPositionChanged(snapshot.currentTimeMs, snapshot.durationMs)
                                 }
                                 wasPlaying = snapshot.isPlaying
@@ -475,7 +478,7 @@ fun PlayerScreen(
                         val lastSeenPlayback = remember(loadedPositionKey, controller) { LastSeenPlayback() }
                         LaunchedEffect(lastSeenPlayback) {
                             controller.state.collect { snapshot ->
-                                if (snapshot.isVideoFound && snapshot.durationMs != null) {
+                                if (snapshot.isVideoFound && snapshot.durationMs != null && !snapshot.isAdPlaying) {
                                     lastSeenPlayback.currentMs = snapshot.currentTimeMs
                                     lastSeenPlayback.durationMs = snapshot.durationMs
                                 }
@@ -765,7 +768,8 @@ fun PlayerScreen(
                                             currentVoiceType = state.currentVoiceType,
                                             isSwitching = state.isAudioSwitching,
                                             onSelect = { typeId ->
-                                                viewModel.selectVoiceType(typeId)
+                                                // Та же серия в другой озвучке — с текущего места (P18.T10).
+                                                viewModel.selectVoiceType(typeId, lastSeenPlayback.currentMs)
                                                 showAudioPicker = false
                                             },
                                             onDismiss = { showAudioPicker = false },

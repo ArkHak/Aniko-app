@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.aniko.app.smoke.fakeInfraModule
 import com.aniko.app.smoke.fixtures.ApiFixtures
 import com.aniko.data.di.dataModule
+import com.aniko.data.playerposition.LocalPlayerPositionStore
 import com.aniko.data.playerposition.PositionKey
 import com.aniko.data.repository.EpisodeRepository
 import com.aniko.data.skiptimes.ShikimoriAnimeDto
@@ -17,11 +18,13 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.util.concurrent.atomic.AtomicInteger
@@ -240,6 +243,42 @@ class PlayerViewModelVoiceSwitchTest {
             assertEquals(PositionKey(RELEASE, VOICE_B_SOURCE, ROUTE_POSITION), vm.uiState.value.positionKey)
         }
 
+    /** P18.T10: та же серия в другой озвучке продолжается с текущего места, а не с 0:00. */
+    @Test
+    fun voiceSwitchContinuesFromCurrentPosition() =
+        withPlayerViewModel { vm, _ ->
+            vm.load(RELEASE, ROUTE_SOURCE, ROUTE_POSITION, VideoHost.KODIK)
+            vm.awaitLoaded()
+
+            vm.selectVoiceType(VOICE_B_TYPE, playbackPositionMs = MID_EPISODE_MS)
+
+            val loaded = vm.awaitState { !it.isLoading && (it.source as? PlaybackSource.Embed)?.url == URL_B }
+            assertEquals(MID_EPISODE_MS, loaded.pendingSeekToMs)
+        }
+
+    /**
+     * P18.T10: смена озвучки ДО перемотки на точку продолжения — новая озвучка продолжает с точки, а
+     * dispose старой не записывает под её ключ 0:03, до которых успело доиграть.
+     */
+    @Test
+    fun voiceSwitchBeforeResumeKeepsResumePoint() =
+        withPlayerViewModel { vm, _ ->
+            val store = GlobalContext.get().get<LocalPlayerPositionStore>()
+            val keyA = PositionKey(RELEASE, ROUTE_SOURCE, ROUTE_POSITION)
+            runBlocking { store.save(keyA, MID_EPISODE_MS) }
+            vm.load(RELEASE, ROUTE_SOURCE, ROUTE_POSITION, VideoHost.KODIK)
+            vm.awaitState { it.pendingSeekToMs == MID_EPISODE_MS && it.currentVoiceType != null && !it.isLoading }
+
+            vm.selectVoiceType(VOICE_B_TYPE, playbackPositionMs = EARLY_MS)
+            val loaded = vm.awaitState { !it.isLoading && (it.source as? PlaybackSource.Embed)?.url == URL_B }
+            vm.onControllerDisposed(RELEASE, ROUTE_SOURCE, ROUTE_POSITION, currentMs = EARLY_MS, durationMs = EPISODE_MS)
+
+            assertEquals(MID_EPISODE_MS, loaded.pendingSeekToMs)
+            // Запись (если бы она была) асинхронна — даём ей шанс случиться.
+            runBlocking { delay(PERSIST_GRACE_MS) }
+            assertEquals(MID_EPISODE_MS, runBlocking { store.load(keyA) })
+        }
+
     private companion object {
         const val RELEASE = 1
         const val ROUTE_SOURCE = 8
@@ -247,6 +286,10 @@ class PlayerViewModelVoiceSwitchTest {
         const val VOICE_B_TYPE = 24
         const val VOICE_B_SOURCE = 24
         const val AWAIT_TIMEOUT_MS = 10_000L
+        const val MID_EPISODE_MS = 720_000L
+        const val EARLY_MS = 3_000L
+        const val EPISODE_MS = 1_440_000L
+        const val PERSIST_GRACE_MS = 500L
         const val URL_A = "https://kodikplayer.com/seria/1001/aaaaaaaa/720p"
         const val URL_A_NEXT = "https://kodikplayer.com/seria/1002/aaaaaaab/720p"
         const val URL_B = "https://kodikplayer.com/seria/2001/bbbbbbbb/720p"
