@@ -79,6 +79,13 @@ class ReleaseDetailsViewModel(
 
     private var loadedReleaseId: Int? = null
     private var watchedJob: Job? = null
+
+    /**
+     * Загрузка источников/серий по выбору пользователя ([selectVoiceType]/[selectSource]). Новый выбор
+     * отменяет прежнюю загрузку: иначе при быстром переключении поздний ответ прежней озвучки
+     * перетирал список текущей (P18.T19).
+     */
+    private var selectionJob: Job? = null
     private var regionJob: Job? = null
 
     /**
@@ -273,6 +280,7 @@ class ReleaseDetailsViewModel(
         val releaseId = loadedReleaseId ?: return
         if (_uiState.value.selectedTypeId == typeId) return
         watchedJob?.cancel()
+        selectionJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedTypeId = typeId,
@@ -285,18 +293,21 @@ class ReleaseDetailsViewModel(
                 localToggleOverrides = emptyMap(),
             )
         }
-        viewModelScope.launch {
-            try {
-                val sources = episodeRepository.sources(releaseId, typeId)
-                _uiState.update { it.copy(sources = sources, isEpisodesStepLoading = false) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isEpisodesStepLoading = false, episodesStepError = e.toLoadError())
+        selectionJob =
+            viewModelScope.launch {
+                try {
+                    val sources = episodeRepository.sources(releaseId, typeId)
+                    if (_uiState.value.selectedTypeId != typeId) return@launch
+                    _uiState.update { it.copy(sources = sources, isEpisodesStepLoading = false) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (_uiState.value.selectedTypeId != typeId) return@launch
+                    _uiState.update {
+                        it.copy(isEpisodesStepLoading = false, episodesStepError = e.toLoadError())
+                    }
                 }
             }
-        }
     }
 
     fun selectSource(sourceId: Int) {
@@ -304,6 +315,7 @@ class ReleaseDetailsViewModel(
         val typeId = _uiState.value.selectedTypeId ?: return
         if (_uiState.value.selectedSourceId == sourceId) return
         watchedJob?.cancel()
+        selectionJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedSourceId = sourceId,
@@ -316,19 +328,23 @@ class ReleaseDetailsViewModel(
         }
         // Dubbing memory: оба ID известны — фиксируем пару как последний явный выбор пользователя.
         titleVoicePreferenceStore.save(releaseId, typeId, sourceId)
-        viewModelScope.launch {
-            try {
-                val episodes = episodeRepository.episodes(releaseId, typeId, sourceId)
-                _uiState.update { it.copy(episodes = episodes, isEpisodesStepLoading = false) }
-                observeWatchedForSource(releaseId, sourceId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isEpisodesStepLoading = false, episodesStepError = e.toLoadError())
+        selectionJob =
+            viewModelScope.launch {
+                try {
+                    val episodes = episodeRepository.episodes(releaseId, typeId, sourceId)
+                    val state = _uiState.value
+                    if (state.selectedTypeId != typeId || state.selectedSourceId != sourceId) return@launch
+                    _uiState.update { it.copy(episodes = episodes, isEpisodesStepLoading = false) }
+                    observeWatchedForSource(releaseId, sourceId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (_uiState.value.selectedSourceId != sourceId) return@launch
+                    _uiState.update {
+                        it.copy(isEpisodesStepLoading = false, episodesStepError = e.toLoadError())
+                    }
                 }
             }
-        }
     }
 
     /** Подписка на локальный оверрайд просмотренного текущего источника — см. D4 в KDoc класса. */
@@ -336,6 +352,7 @@ class ReleaseDetailsViewModel(
         releaseId: Int,
         sourceId: Int,
     ) {
+        watchedJob?.cancel()
         watchedJob =
             viewModelScope.launch {
                 episodeRepository.observeWatchedPositions(releaseId, sourceId).collect { positions ->
