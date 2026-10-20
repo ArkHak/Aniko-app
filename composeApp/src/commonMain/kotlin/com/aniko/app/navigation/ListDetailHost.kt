@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,11 +28,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.aniko.app.feature.comments.ReleaseCommentsScreen
+import com.aniko.app.feature.player.BackHandler
 import com.aniko.app.feature.release.ReleaseDetailsScreen
 import com.aniko.ui.adaptive.AnixWindowSize
 import com.aniko.ui.adaptive.LocalAnixWindowSize
 import com.aniko.ui.theme.AnixThemeTokens
+import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -77,6 +85,9 @@ fun ListDetailHost(
 ) {
     val drawerRoute =
         if (LocalAnixWindowSize.current == AnixWindowSize.Expanded) paneStack.top else null
+    // Системный «назад» (планшет на Expanded) закрывает ящик, а не вкладку под ним (P18.T20).
+    BackHandler(enabled = drawerRoute != null) { paneStack.pop() }
+    val viewModelOwners = rememberDrawerViewModelOwners(paneStack)
 
     Box(modifier = modifier.fillMaxSize()) {
         listPane()
@@ -115,15 +126,55 @@ fun ListDetailHost(
                             )
                         },
             ) {
-                // key(route) обязателен: ящик живёт вне NavBackStackEntry, у него нет собственного
-                // ViewModelStoreOwner на маршрут — без key(...) koinViewModel() внутри
-                // DetailPaneContent возьмёт ОДИН И ТОТ ЖЕ ViewModelStoreOwner для всех тайтлов
-                // подряд, и при клике по другому релизу в списке пользователь увидит старые
-                // данные предыдущего тайтла.
-                key(shownRoute) { DetailPaneContent(shownRoute) }
+                // key(route) обязателен: ящик живёт вне NavBackStackEntry — без key(...) состояние
+                // одного тайтла переехало бы на другой. ViewModel — в собственном хранилище экрана
+                // ящика (а не вкладки): оно очищается, когда экран уходит из стека, а не копится
+                // всю сессию (P18.T20).
+                key(shownRoute) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides viewModelOwners.ownerFor(shownRoute)) {
+                        DetailPaneContent(shownRoute)
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * Хранилища ViewModel экранов ящика: по одному на [DetailPaneRoute], пока он лежит в стеке
+ * (тайтл → комментарии → «назад» возвращает тот же ViewModel тайтла, со скроллом и данными).
+ * Экран ушёл из стека — его хранилище очищается (`onCleared` у ViewModel).
+ */
+internal class DrawerViewModelOwners {
+    private val owners = mutableMapOf<DetailPaneRoute, ViewModelStoreOwner>()
+
+    fun ownerFor(route: DetailPaneRoute): ViewModelStoreOwner =
+        owners.getOrPut(route) {
+            object : ViewModelStoreOwner {
+                override val viewModelStore = ViewModelStore()
+            }
+        }
+
+    /** Очищает хранилища экранов, которых больше нет в [alive]. */
+    fun retainOnly(alive: Collection<DetailPaneRoute>) {
+        val gone = owners.keys - alive.toSet()
+        gone.forEach { route -> owners.remove(route)?.viewModelStore?.clear() }
+    }
+
+    fun clearAll() = retainOnly(emptyList())
+}
+
+@Composable
+private fun rememberDrawerViewModelOwners(paneStack: DetailPaneStack): DrawerViewModelOwners {
+    val owners = remember(paneStack) { DrawerViewModelOwners() }
+    val entries = paneStack.entries
+    // После кадра, а не в композиции: на время ухода ящика (анимация) его экран ещё рисуется.
+    LaunchedEffect(owners, entries) {
+        delay(DRAWER_ANIMATION_MS.toLong())
+        owners.retainOnly(entries)
+    }
+    DisposableEffect(owners) { onDispose { owners.clearAll() } }
+    return owners
 }
 
 @Composable
@@ -136,13 +187,13 @@ private fun DetailPaneContent(route: DetailPaneRoute) {
                 onEpisodeClick = { releaseId, sourceId, position, host ->
                     titleNavigator.openPlayer(releaseId, sourceId, position, host)
                 },
-                viewModel = koinViewModel(key = "detail-pane-release-${route.releaseId}"),
+                viewModel = koinViewModel(),
             )
 
         is DetailPaneRoute.Comments ->
             ReleaseCommentsScreen(
                 releaseId = route.releaseId,
-                viewModel = koinViewModel(key = "detail-pane-comments-${route.releaseId}"),
+                viewModel = koinViewModel(),
             )
     }
 }

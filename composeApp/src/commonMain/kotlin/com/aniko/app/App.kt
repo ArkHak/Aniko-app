@@ -284,7 +284,6 @@ private fun AnixAppScaffold(
         rememberTitleNavigator(
             navController,
             paneStacks,
-            currentTabKey = { currentTabKey },
             isTwoPane = { panesEnabled },
         )
 

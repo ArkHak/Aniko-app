@@ -49,15 +49,16 @@ val LocalTitleNavigator =
 
 /**
  * Реализация [TitleNavigator] поверх `NavController` (Compact/Medium) + [DetailPaneStacks]
- * (Expanded — ящик `ListDetailHost`, `isTwoPane` в `App.kt` true только на нём). Стек ящика
- * выбирается по [currentTabKey] — открытый тайтл остаётся на своей вкладке и не следует за
- * пользователем по меню (2026-10-13, до этого стек был один на приложение).
+ * (Expanded — ящик `ListDetailHost`, `isTwoPane` в `App.kt` true только на нём). Стек ящика —
+ * вкладки ТЕКУЩЕГО маршрута ([hostTabKeyOf]): открытый тайтл остаётся на своей вкладке и не
+ * следует за пользователем по меню (2026-10-13), а с маршрута без ящика тайтл открывается
+ * полноэкранно (P18.T20).
  *
- * [isTwoPane] и [currentTabKey] — лямбды, а не готовые значения, и читаются заново при каждом
+ * [isTwoPane] — лямбда, а не готовое значение, и читается заново при каждом
  * вызове [openTitle]/[openComments]/[back] — так навигатор всегда видит АКТУАЛЬНЫЕ size class
  * и вкладку на момент клика. [rememberTitleNavigator] намеренно НЕ оборачивает создание в
  * `remember`: создавать новый `AdaptiveTitleNavigator` при каждой рекомпозиции дёшево
- * (4 поля-ссылки, без побочных эффектов), зато исключает целый класс багов с протухшей замкнутой
+ * (3 поля-ссылки, без побочных эффектов), зато исключает целый класс багов с протухшей замкнутой
  * лямбдой, которые дал бы `remember` с неполным списком ключей (`isTwoPane` меняется чаще, чем
  * `navController`/`paneStacks`).
  */
@@ -65,13 +66,13 @@ val LocalTitleNavigator =
 class AdaptiveTitleNavigator(
     private val navController: NavController,
     private val paneStacks: DetailPaneStacks,
-    private val currentTabKey: () -> String,
     private val isTwoPane: () -> Boolean,
 ) : TitleNavigator {
     override fun openTitle(releaseId: Int) {
         if (releaseId <= 0) return
-        if (isTwoPane()) {
-            paneStacks.forTab(currentTabKey()).open(DetailPaneRoute.Details(releaseId))
+        val hostStack = hostPaneStack()
+        if (hostStack != null) {
+            hostStack.open(DetailPaneRoute.Details(releaseId))
         } else {
             navController.navigate(AnixDestination.ReleaseDetails(releaseId))
         }
@@ -79,12 +80,21 @@ class AdaptiveTitleNavigator(
 
     override fun openComments(releaseId: Int) {
         if (releaseId <= 0) return
-        if (isTwoPane()) {
-            paneStacks.forTab(currentTabKey()).open(DetailPaneRoute.Comments(releaseId))
+        val hostStack = hostPaneStack()
+        if (hostStack != null) {
+            hostStack.open(DetailPaneRoute.Comments(releaseId))
         } else {
             navController.navigate(AnixDestination.ReleaseComments(releaseId))
         }
     }
+
+    /**
+     * Стек ящика, если тайтл можно открыть в нём: Expanded и текущий маршрут — хост ящика. Иначе
+     * (полноэкранная карточка из deep link, настройки) ящика на экране нет, и «похожие»/комментарии
+     * уходили в невидимый ящик последней вкладки (P18.T20) — тогда полноэкранный маршрут.
+     */
+    private fun hostPaneStack(): DetailPaneStack? =
+        if (isTwoPane()) hostTabKeyOf(navController.currentBackStackEntry)?.let(paneStacks::forTab) else null
 
     override fun openPlayer(
         releaseId: Int,
@@ -175,6 +185,5 @@ internal fun resolveBackAction(
 fun rememberTitleNavigator(
     navController: NavController,
     paneStacks: DetailPaneStacks,
-    currentTabKey: () -> String,
     isTwoPane: () -> Boolean,
-): TitleNavigator = AdaptiveTitleNavigator(navController, paneStacks, currentTabKey, isTwoPane)
+): TitleNavigator = AdaptiveTitleNavigator(navController, paneStacks, isTwoPane)
