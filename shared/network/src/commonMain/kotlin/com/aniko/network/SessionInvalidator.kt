@@ -10,11 +10,17 @@ package com.aniko.network
  * логина) подставляет вызывающий код через DI.
  */
 fun interface SessionInvalidator {
-    /** Вызывается один раз на невалидную сессию; сам запрос при этом НЕ ретраится. */
-    suspend fun onUnauthorized()
+    /**
+     * Вызывается один раз на невалидную сессию; сам запрос при этом НЕ ретраится.
+     *
+     * @param requestToken токен, с которым ушёл отвергнутый запрос. Реализация сбрасывает сессию,
+     *  только если это всё ещё текущий токен: поздний 401 запроса со старым токеном не должен
+     *  стирать только что выданную сессию (P18.T23).
+     */
+    suspend fun onUnauthorized(requestToken: String)
 }
 
 /** Заглушка по умолчанию — ничего не делает (для тестов и клиентов без привязанной сессии). */
 object NoOpSessionInvalidator : SessionInvalidator {
-    override suspend fun onUnauthorized() = Unit
+    override suspend fun onUnauthorized(requestToken: String) = Unit
 }

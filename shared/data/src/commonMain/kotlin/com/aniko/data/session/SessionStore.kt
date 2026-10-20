@@ -131,10 +131,17 @@ class SessionStore(
         stateMutex.withLock { clearLocked() }
     }
 
-    /** 401/403 от бэкенда — сбрасываем сессию и шлём одноразовый сигнал [sessionExpired]. */
-    override suspend fun onUnauthorized() {
-        stateMutex.withLock { clearLocked() }
-        _sessionExpired.tryEmit(Unit)
+    /** 401/403 от бэкенда на текущем токене — сбрасываем сессию и шлём одноразовый сигнал [sessionExpired]. */
+    override suspend fun onUnauthorized(requestToken: String) {
+        val cleared =
+            stateMutex.withLock {
+                // Запрос ушёл со старым токеном (до повторного входа) — текущую сессию он не опровергает.
+                val current = (_sessionState.value as? SessionState.Authorized)?.token
+                if (current != requestToken) return@withLock false
+                clearLocked()
+                true
+            }
+        if (cleared) _sessionExpired.tryEmit(Unit)
     }
 
     private suspend fun clearLocked() {

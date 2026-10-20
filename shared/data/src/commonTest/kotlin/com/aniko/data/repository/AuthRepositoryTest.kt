@@ -73,7 +73,7 @@ class AuthRepositoryTest {
     fun signIn_otherAccountAfterExpiredSession_clearsBeforeAuthorizing() =
         runTest {
             repository.signIn("user1", "password")
-            sessionStore.onUnauthorized()
+            sessionStore.onUnauthorized(requestToken = "token1")
             sessionStatesAtClear.clear()
 
             profileId = 2
@@ -88,7 +88,7 @@ class AuthRepositoryTest {
     fun signIn_sameAccountAfterExpiredSession_keepsData() =
         runTest {
             repository.signIn("user1", "password")
-            sessionStore.onUnauthorized()
+            sessionStore.onUnauthorized(requestToken = "token1")
             sessionStatesAtClear.clear()
 
             repository.signIn("user1", "password")

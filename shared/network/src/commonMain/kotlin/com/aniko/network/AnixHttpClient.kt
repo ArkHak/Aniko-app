@@ -12,8 +12,10 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.logging.SIMPLE
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -85,6 +87,9 @@ internal fun HttpClientConfig<*>.configureAnixClient(
     // «неверный логин/пароль», а не «сессия умерла», и рушить сессию из-за него нельзя.
     // Обработчик ничего не бросает и не ретраит запрос — оригинальное исключение от
     // `expectSuccess = true` пробрасывается дальше как обычно.
+    // P18.T23: запрос без токена сессию не опровергает; 403 не-JSON — страница антибота
+    // ddos-guard перед API, а не ответ Anixart; токен запроса передаётся дальше — сессию сбросят,
+    // только если он всё ещё текущий.
     HttpResponseValidator {
         handleResponseExceptionWithRequest { cause, request ->
             val responseException = cause as? ResponseException ?: return@handleResponseExceptionWithRequest
@@ -97,8 +102,14 @@ internal fun HttpClientConfig<*>.configureAnixClient(
             if (path.startsWith(AUTH_PATH_PREFIX)) {
                 return@handleResponseExceptionWithRequest
             }
+            val isJson = responseException.response.contentType()?.match(ContentType.Application.Json) == true
+            if (status == HttpStatusCode.Forbidden && !isJson) {
+                return@handleResponseExceptionWithRequest
+            }
+            val requestToken =
+                request.url.parameters[ApiConfig.TOKEN_QUERY_PARAM] ?: return@handleResponseExceptionWithRequest
 
-            sessionInvalidator.onUnauthorized()
+            sessionInvalidator.onUnauthorized(requestToken)
         }
     }
 

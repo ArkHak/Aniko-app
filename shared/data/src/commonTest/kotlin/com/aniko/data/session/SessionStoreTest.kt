@@ -30,7 +30,7 @@ class SessionStoreTest {
             assertEquals(SessionState.Authorized("test-token-123"), sessionStore.sessionState.value)
 
             // Act: вызываем onUnauthorized() — имитируем получение 401 от сервера
-            sessionStore.onUnauthorized()
+            sessionStore.onUnauthorized(requestToken = "test-token-123")
 
             // Assert: состояние изменилось на Unauthorized, и всё очищено
             assertIs<SessionState.Unauthorized>(sessionStore.sessionState.value)
@@ -196,6 +196,19 @@ class SessionStoreTest {
             sessionStore.bootstrap()
 
             assertEquals(SessionState.Unauthorized, sessionStore.sessionState.value)
+        }
+
+    /** P18.T23: поздний 401 запроса со старым токеном не стирает новую сессию. */
+    @Test
+    fun onUnauthorized_withStaleToken_keepsCurrentSession() =
+        runTest {
+            val sessionStore = SessionStore(MapSettings(), FakeSecureTokenStorage())
+            sessionStore.save(token = "new-token", profileId = 42L)
+
+            sessionStore.onUnauthorized(requestToken = "old-token")
+
+            assertEquals(SessionState.Authorized("new-token"), sessionStore.sessionState.value)
+            assertEquals(42L, sessionStore.profileId())
         }
 }
 
