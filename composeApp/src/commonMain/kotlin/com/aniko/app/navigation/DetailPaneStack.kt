@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 
 /**
  * Стек содержимого detail-панели на wide-экранах (P5.T3, трек B) — состояние ВНЕ `NavController`,
@@ -104,3 +106,21 @@ object DetailPaneTab {
     const val PROFILE = "profile"
     const val NOTIFICATIONS = "notifications"
 }
+
+/**
+ * Ключ вкладки-ящика ([DetailPaneTab]) для маршрута [entry], или `null`, если у маршрута нет
+ * своего ящика (Settings/Player/…) — тогда активной остаётся последняя известная вкладка
+ * (см. `currentTabKey` в `AnixAppScaffold`), а «назад» ящик не трогает
+ * (см. [AdaptiveTitleNavigator.back]).
+ */
+fun hostTabKeyOf(entry: NavBackStackEntry?): String? =
+    when {
+        entry == null -> null
+        entry.destination.hasRoute(AnixDestination.Home::class) -> DetailPaneTab.HOME
+        entry.destination.hasRoute(AnixDestination.Search::class) -> DetailPaneTab.SEARCH
+        entry.destination.hasRoute(AnixDestination.Schedule::class) -> DetailPaneTab.SCHEDULE
+        entry.destination.hasRoute(AnixDestination.Library::class) -> DetailPaneTab.LIBRARY
+        entry.destination.hasRoute(AnixDestination.Profile::class) -> DetailPaneTab.PROFILE
+        entry.destination.hasRoute(AnixDestination.Notifications::class) -> DetailPaneTab.NOTIFICATIONS
+        else -> null
+    }

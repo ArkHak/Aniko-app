@@ -117,16 +117,54 @@ class AdaptiveTitleNavigator(
         }
     }
 
+    /**
+     * Ящик разбирается, только если текущий маршрут — хост ящика ([hostTabKeyOf]): поверх
+     * плеера/настроек ящик вкладки под ними не виден, и «назад» закрывало бы невидимое. Маршрут
+     * снимается, только если под ним что-то есть: на корне `popBackStack()` снимал стартовый
+     * маршрут и оставлял пустое окно (P18.T18, Desktop `⌘[`).
+     */
     override fun back(): Boolean {
-        if (isTwoPane()) {
-            val stack = paneStacks.forTab(currentTabKey())
-            if (!stack.isEmpty) {
-                return stack.pop()
-            }
+        val hostStack = hostTabKeyOf(navController.currentBackStackEntry)?.let(paneStacks::forTab)
+        val action =
+            resolveBackAction(
+                isTwoPane = isTwoPane(),
+                hostPaneHasEntries = hostStack?.isEmpty == false,
+                hasPreviousRoute = navController.previousBackStackEntry != null,
+            )
+        return when (action) {
+            BackAction.PopPane -> hostStack?.pop() == true
+            BackAction.PopRoute -> navController.popBackStack()
+            BackAction.Unhandled -> false
         }
-        return navController.popBackStack()
     }
 }
+
+/** Что делает «назад» [AdaptiveTitleNavigator.back]. */
+internal enum class BackAction {
+    /** Закрыть верхний экран ящика деталей текущей вкладки. */
+    PopPane,
+
+    /** Снять текущий маршрут `NavController`. */
+    PopRoute,
+
+    /** Закрывать нечего — решает вызывающий. */
+    Unhandled,
+}
+
+/**
+ * Решение «назад»: [hostPaneHasEntries] — в ящике ТЕКУЩЕГО маршрута (не последней вкладки) есть
+ * экраны; [hasPreviousRoute] — под текущим маршрутом есть другой.
+ */
+internal fun resolveBackAction(
+    isTwoPane: Boolean,
+    hostPaneHasEntries: Boolean,
+    hasPreviousRoute: Boolean,
+): BackAction =
+    when {
+        isTwoPane && hostPaneHasEntries -> BackAction.PopPane
+        hasPreviousRoute -> BackAction.PopRoute
+        else -> BackAction.Unhandled
+    }
 
 /**
  * Название `remember*` — по конвенции остального проекта (см. [rememberDetailPaneStacks],

@@ -50,6 +50,7 @@ import com.aniko.app.navigation.DetailPaneTab
 import com.aniko.app.navigation.LocalTitleNavigator
 import com.aniko.app.navigation.PendingCatalogFilterLink
 import com.aniko.app.navigation.TitleNavigator
+import com.aniko.app.navigation.hostTabKeyOf
 import com.aniko.app.navigation.navigateToTabRoot
 import com.aniko.app.navigation.parseCatalogFilterLink
 import com.aniko.app.navigation.parseDeepLink
@@ -440,23 +441,6 @@ private fun unreadCountLabel(count: Long): String {
 
 private const val UNREAD_BADGE_MAX = 99L
 private const val UNREAD_BADGE_LABEL = "99+"
-
-/**
- * Ключ вкладки-ящика ([DetailPaneTab]) для маршрута [entry], или `null`, если у маршрута нет
- * своего ящика (Settings/Player/…) — тогда активной остаётся последняя известная вкладка
- * (см. `currentTabKey` в [AnixAppScaffold]).
- */
-private fun hostTabKeyOf(entry: NavBackStackEntry?): String? =
-    when {
-        entry == null -> null
-        entry.destination.hasRoute(AnixDestination.Home::class) -> DetailPaneTab.HOME
-        entry.destination.hasRoute(AnixDestination.Search::class) -> DetailPaneTab.SEARCH
-        entry.destination.hasRoute(AnixDestination.Schedule::class) -> DetailPaneTab.SCHEDULE
-        entry.destination.hasRoute(AnixDestination.Library::class) -> DetailPaneTab.LIBRARY
-        entry.destination.hasRoute(AnixDestination.Profile::class) -> DetailPaneTab.PROFILE
-        entry.destination.hasRoute(AnixDestination.Notifications::class) -> DetailPaneTab.NOTIFICATIONS
-        else -> null
-    }
 
 /**
  * Тело слота `content` [AdaptiveScaffold] внутри [AnixAppScaffold] — вынесено отдельной функцией
