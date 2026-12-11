@@ -3,10 +3,11 @@ package com.aniko.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -55,27 +56,40 @@ val LocalDesktopWindow = compositionLocalOf<Window?> { null }
 @Composable
 fun Modifier.trackScreenBounds(onBoundsChanged: (Rect?) -> Unit): Modifier {
     val hostWindow = LocalDesktopWindow.current
-    val tracker = remember { BoundsTracker() }
+    val tracker = remember(hostWindow) { BoundsTracker() }
+    val latestOnBoundsChanged by rememberUpdatedState(onBoundsChanged)
 
     DisposableEffect(hostWindow) {
         val window = hostWindow
         if (window == null) {
-            onDispose {}
+            latestOnBoundsChanged(null)
+            onDispose {
+                tracker.coordinates = null
+                latestOnBoundsChanged(null)
+            }
         } else {
             val listener =
                 object : ComponentAdapter() {
-                    override fun componentMoved(e: ComponentEvent) = tracker.publish(onBoundsChanged)
+                    override fun componentMoved(e: ComponentEvent) = tracker.publish(latestOnBoundsChanged)
 
-                    override fun componentResized(e: ComponentEvent) = tracker.publish(onBoundsChanged)
+                    override fun componentResized(e: ComponentEvent) = tracker.publish(latestOnBoundsChanged)
                 }
             window.addComponentListener(listener)
-            onDispose { window.removeComponentListener(listener) }
+            onDispose {
+                window.removeComponentListener(listener)
+                tracker.coordinates = null
+                latestOnBoundsChanged(null)
+            }
         }
     }
 
     return onGloballyPositioned { coordinates ->
-        tracker.coordinates = coordinates
-        tracker.publish(onBoundsChanged)
+        if (hostWindow == null) {
+            latestOnBoundsChanged(null)
+        } else {
+            tracker.coordinates = coordinates
+            tracker.publish(latestOnBoundsChanged)
+        }
     }
 }
 
@@ -99,8 +113,30 @@ private class BoundsTracker {
         // Compose-окна с IllegalArgumentException «Cannot round NaN value», после которого
         // окно плеера оставалось на экране «замороженным» — мёртвая композиция, пустое AX-дерево,
         // сплошной прямоугольник поверх видео). Пропускаем кадр — потребители держат последние
-        // валидные баунды, окно просто не двигается этим тиком.
-        if (!origin.isSpecified || !size.isSpecified) return
-        onBoundsChanged(Rect(origin, size))
+        // валидные баунды, окно просто не двигается этим тиком. Нулевой размер при переходах
+        // тоже не должен создавать нативное окно: его первая Skia-поверхность вырождается.
+        publishPlayerWindowBounds(Rect(origin, size), onBoundsChanged)
     }
+}
+
+/**
+ * Only finite, positive bounds can initialise a native video or overlay surface.
+ * Transient zero-size layouts during navigation must not create a degenerate first frame.
+ */
+internal fun Rect.isUsablePlayerWindowBounds(): Boolean =
+    left.isFinite() &&
+        top.isFinite() &&
+        right.isFinite() &&
+        bottom.isFinite() &&
+        width.isFinite() &&
+        height.isFinite() &&
+        width > 0f &&
+        height > 0f
+
+/** Publishes valid measurements, preserving the last valid window bounds during transient layout ticks. */
+internal fun publishPlayerWindowBounds(
+    bounds: Rect,
+    onBoundsChanged: (Rect?) -> Unit,
+) {
+    if (bounds.isUsablePlayerWindowBounds()) onBoundsChanged(bounds)
 }

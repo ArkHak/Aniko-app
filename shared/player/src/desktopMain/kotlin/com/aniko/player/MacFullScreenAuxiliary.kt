@@ -15,6 +15,7 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.beans.PropertyChangeListener
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.Timer
 
 /**
@@ -63,7 +64,15 @@ fun AllowMacFullScreenSpace(
     DisposableEffect(window, uniqueTitle, owner) {
         val ownerTitle = (owner as? Frame)?.title
         if (!IS_MAC || ownerTitle.isNullOrEmpty()) return@DisposableEffect onDispose {}
-        val apply = { MacObjC.attachToOwner(childTitle = uniqueTitle, ownerTitle = ownerTitle, keepOnTop = keepOnTop) }
+        val lifetime = PlayerWindowCallbackLifetime()
+        val apply = {
+            MacObjC.attachToOwner(
+                childTitle = uniqueTitle,
+                ownerTitle = ownerTitle,
+                keepOnTop = keepOnTop,
+                lifetime = lifetime,
+            )
+        }
         val listener =
             object : WindowAdapter() {
                 override fun windowOpened(e: WindowEvent?) = apply()
@@ -85,7 +94,7 @@ fun AllowMacFullScreenSpace(
             Timer(DEACTIVATE_DELAY_MS) {
                 if (focusManager.activeWindow == null && window.isShowing) {
                     lowered = true
-                    MacObjC.lowerToNormalLevel(childTitle = uniqueTitle)
+                    MacObjC.lowerToNormalLevel(childTitle = uniqueTitle, lifetime = lifetime)
                 }
             }.apply { isRepeats = false }
         val activationListener =
@@ -105,6 +114,7 @@ fun AllowMacFullScreenSpace(
         focusManager.addPropertyChangeListener(ACTIVE_WINDOW_PROPERTY, activationListener)
         if (window.isShowing) apply()
         onDispose {
+            lifetime.dispose()
             window.removeWindowListener(listener)
             owner?.removeComponentListener(ownerListener)
             focusManager.removePropertyChangeListener(ACTIVE_WINDOW_PROPERTY, activationListener)
@@ -151,8 +161,9 @@ private object MacObjC {
         childTitle: String,
         ownerTitle: String,
         keepOnTop: Boolean,
+        lifetime: PlayerWindowCallbackLifetime,
     ) {
-        runOnMainThread {
+        runOnMainThread(lifetime) {
             val child = findWindow(childTitle) ?: return@runOnMainThread
             val owner = findWindow(ownerTitle) ?: return@runOnMainThread
             val behavior = sendLong(child, "collectionBehavior")
@@ -166,8 +177,11 @@ private object MacObjC {
     }
 
     /** Обычный уровень окна: дочернее окно остаётся над родителем, но не над чужими приложениями. */
-    fun lowerToNormalLevel(childTitle: String) {
-        runOnMainThread {
+    fun lowerToNormalLevel(
+        childTitle: String,
+        lifetime: PlayerWindowCallbackLifetime,
+    ) {
+        runOnMainThread(lifetime) {
             val child = findWindow(childTitle) ?: return@runOnMainThread
             msgSend.invokeVoid(arrayOf(child, sel("setLevel:"), NS_NORMAL_WINDOW_LEVEL))
         }
@@ -178,7 +192,10 @@ private object MacObjC {
         return sendLong(window, "styleMask") and STYLE_MASK_FULL_SCREEN != 0L
     }
 
-    private fun runOnMainThread(block: () -> Unit) {
+    private fun runOnMainThread(
+        lifetime: PlayerWindowCallbackLifetime,
+        block: () -> Unit,
+    ) {
         runCatching {
             val callback =
                 object : Callback {
@@ -187,7 +204,7 @@ private object MacObjC {
                         @Suppress("UNUSED_PARAMETER") context: Pointer?,
                     ) {
                         pending.remove(this)
-                        runCatching(block)
+                        runCatching(lifetime.guard(block))
                     }
                 }
             pending += callback
@@ -221,4 +238,18 @@ private object MacObjC {
         receiver: Pointer?,
         selector: String,
     ): Long = msgSend.invokeLong(arrayOf(receiver, sel(selector)))
+}
+
+/** Cancels native work queued for an auxiliary window once its composition has been disposed. */
+internal class PlayerWindowCallbackLifetime {
+    private val disposed = AtomicBoolean(false)
+
+    fun dispose() {
+        disposed.set(true)
+    }
+
+    fun guard(block: () -> Unit): () -> Unit =
+        {
+            if (!disposed.get()) block()
+        }
 }

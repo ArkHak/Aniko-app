@@ -24,6 +24,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import uk.co.caprica.vlcj.player.component.CallbackMediaPlayerComponent
+import java.util.UUID
 
 /**
  * Desktop: VLCJ (`uk.co.caprica:vlcj`, libVLC-биндинг) вместо встроенного Chromium как РЕНДЕРЕРА
@@ -76,7 +77,9 @@ actual fun EmbedPlayerView(
     modifier: Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        if (!isPlayerTestMode()) {
+        if (!isPlayerTestMode() && isSingleWindowPlayer()) {
+            SingleWindowVlcPlayer(url, referer, controller)
+        } else if (!isPlayerTestMode()) {
             DesktopVlcjPlayer(url = url, referer = referer, controller = controller, modifier = Modifier.fillMaxSize())
         } else if (isPlayerTestVlcUnavailable()) {
             // Тестовая имитация «VLC не установлен»: в тестовом режиме настоящий плеер не создаётся
@@ -202,6 +205,7 @@ private fun DesktopVlcjPlayer(
     controller: EmbedVideoController?,
     modifier: Modifier,
 ) {
+    val windowTitle = remember { "Aniko video surface ${UUID.randomUUID()}" }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(modifier = modifier.trackScreenBounds { bounds = it })
 
@@ -274,7 +278,7 @@ private fun DesktopVlcjPlayer(
             onCloseRequest = {},
             state = windowState,
             // Уникальный заголовок (не виден у undecorated-окна) — по нему находится NSWindow.
-            title = VIDEO_WINDOW_TITLE,
+            title = windowTitle,
             undecorated = true,
             resizable = false,
             // Видео не должно перехватывать клавиатурный фокус у главного окна — иначе
@@ -286,10 +290,8 @@ private fun DesktopVlcjPlayer(
             // Нижние углы видео-окна — по скруглению главного окна (fullscreen-режим плеера).
             ClipToOwnerWindowCorners(window)
             // Системный fullscreen главного окна (зелёная кнопка) — видео едет на его Space.
-            AllowMacFullScreenSpace(window, VIDEO_WINDOW_TITLE)
+            AllowMacFullScreenSpace(window, windowTitle)
             SwingPanel(modifier = Modifier.fillMaxSize(), factory = { mediaPlayerComponent })
         }
     }
 }
-
-private const val VIDEO_WINDOW_TITLE = "Aniko video surface"

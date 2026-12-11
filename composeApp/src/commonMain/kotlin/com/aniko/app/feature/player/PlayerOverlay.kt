@@ -5,14 +5,18 @@
 package com.aniko.app.feature.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,12 +47,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -143,12 +153,13 @@ import org.koin.compose.koinInject
  * рисуется (см. её KDoc), состояние видимости пикера и выбор строки (`selectVoiceType`) подняты в
  * [PlayerScreen], один пикер общий для compact- и fullscreen-режимов вместо двух независимых копий.
  */
-@Suppress("LongParameterList", "LongMethod") // Состояние + контроллер + флаги наличия соседних
-// серий + колбэки наружу (назад/prev/next/конец серии/шторка серий) + аудио-пикер (список +
-// текущая озвучка + флаг загрузки + колбэк выбора, P13.T10) + modifier. Дробить оверлей на части
-// с меньшим числом параметров пришлось бы через общий mutable-объект состояния — это хуже, чем
-// счётчик. Тело функции длиннее лимита ровно из-за этого же перечисления layout-секций (топбар/
-// центр/баннер/панель/пикер) — каждая уже вынесена в свой composable, короче эта функция уже не
+@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // Состояние + контроллер
+// + флаги наличия соседних серий + колбэки наружу (назад/prev/next/конец серии/шторка серий) +
+// аудио-пикер (список + текущая озвучка + флаг загрузки + колбэк выбора, P13.T10) + modifier.
+// Дробить оверлей на части с меньшим числом параметров пришлось бы через общий mutable-объект
+// состояния — это хуже, чем счётчик. Тело функции длиннее лимита, а ветвление плотнее порога
+// ровно из-за этого же перечисления layout-секций (топбар/центр/баннер/панель/пикер) — каждая
+// уже вынесена в свой composable и гардится своим флагом видимости, проще эта функция уже не
 // станет без потери читаемости.
 @Composable
 fun PlayerOverlay(
@@ -171,11 +182,14 @@ fun PlayerOverlay(
     onOpenSpeedPicker: () -> Unit = {},
     onOpenEpisodesPicker: () -> Unit = {},
     onEnterPictureInPicture: (() -> Unit)? = null,
+    controlsHeldOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = AnixThemeTokens.colors
     val flash = rememberPlayerSeekFlash()
     var controlsVisible by remember { mutableStateOf(true) }
+    var hoveredChrome by remember { mutableStateOf(false) }
+    var pointerPressed by remember { mutableStateOf(false) }
+    var controlsFocused by remember { mutableStateOf(false) }
     // Счётчик «пользователь что-то нажал» — перезапускает таймер авто-скрытия, не меняя
     // видимость. Именно счётчик, а не timestamp: ключ `LaunchedEffect` должен меняться на
     // каждое взаимодействие, даже если два подряд пришли в одну миллисекунду.
@@ -189,12 +203,14 @@ fun PlayerOverlay(
     // До нахождения <video> оверлей деградирует до «только назад»: старт делает большой play
     // хоста (trust-gesture), после первого старта класс `aniko-video-found` скрывает его и
     // рабочим UI становится наш (см. KDoc `EmbedVideoBridge` CHROME_HIDE_CSS).
-    val controlsShown = controlsVisible && bridgeActive
+    val held = controlsHeldOpen || hoveredChrome || pointerPressed || controlsFocused
+    val forcedVisible = !state.isPlaying || state.isBuffering || held
+    val controlsShown = (controlsVisible || forcedVisible) && bridgeActive
 
     // Авто-скрытие только во время воспроизведения: на паузе контролы обязаны оставаться —
     // иначе кнопка play исчезает ровно тогда, когда она единственная нужная на экране.
-    LaunchedEffect(controlsShown, interactionTick, state.isPlaying) {
-        if (controlsShown && state.isPlaying) {
+    LaunchedEffect(controlsShown, interactionTick, forcedVisible) {
+        if (controlsShown && !forcedVisible) {
             delay(CONTROLS_AUTO_HIDE_MS)
             controlsVisible = false
         }
@@ -210,8 +226,21 @@ fun PlayerOverlay(
     // embed-страницу и открывал собственный регулятор хоста). Корень же есть в пути доставки
     // всегда — он родитель и тап-слоя, и панелей; ребёнок-тап не потребляет движение, поэтому
     // драг доходит до корня и, перешагнув slop, гасит тап (см. KDoc [PlayerLevelGestureState]).
-    Box(modifier = modifier.fillMaxSize().then(levelGesture.modifier)) {
-        val scrimAlpha by animateFloatAsState(if (controlsShown) 1f else 0f, label = "playerScrim")
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .then(levelGesture.modifier)
+                .onFocusChanged { controlsFocused = it.hasFocus }
+                .focusGroup()
+                .playerPointerActivity(
+                    onMouseActivity = {
+                        controlsVisible = true
+                        interactionTick++
+                    },
+                    onPressedChanged = { pointerPressed = it },
+                ),
+    ) {
         if (bridgeActive) {
             // Отдельный слой-перехватчик: тап по любому месту кадра показывает/прячет контролы,
             // двойной тап по левой/правой половине — перемотка на −10с/+10с.
@@ -220,7 +249,6 @@ fun PlayerOverlay(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(colors.posterScrim.copy(alpha = colors.posterScrim.alpha * scrimAlpha))
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onTap = {
@@ -276,6 +304,7 @@ fun PlayerOverlay(
             state = state,
             controller = controller,
             onInteraction = { interactionTick++ },
+            onControlsHover = { hoveredChrome = it },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -284,7 +313,12 @@ fun PlayerOverlay(
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // `|| !bridgeActive` — когда управлять нечем, «назад» висит постоянно: это
             // единственный выход с экрана на iOS.
-            AnimatedVisibility(visible = controlsShown || !bridgeActive, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                visible = controlsShown || !bridgeActive,
+                modifier = Modifier.playerControlsHover { hoveredChrome = it },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
                 PlayerTopBar(
                     title = episodeTitle,
                     onBack = onBack,
@@ -319,7 +353,12 @@ fun PlayerOverlay(
                 )
             }
 
-            AnimatedVisibility(visible = controlsShown, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                visible = controlsShown,
+                modifier = Modifier.playerControlsHover { hoveredChrome = it },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
                 PlayerBottomPanel(
                     state = state,
                     controller = controller,
@@ -438,16 +477,25 @@ private fun PlayerTopBar(
  * неявным receiver'ом из вложенного `Box`. За границей функции `ColumnScope` больше не в области
  * видимости, и берётся обычная перегрузка.
  */
+@Suppress("LongParameterList") // Видимость секции + состояние + контроллер + колбэк
+// взаимодействия + ховер контролов + modifier — параметры зеркалят вызывающий `PlayerOverlay`,
+// общий state-объект ради счётчика хуже (то же обоснование, что и у `PlayerOverlay` выше).
 @Composable
 private fun PlayerCenterArea(
     visible: Boolean,
     state: EmbedVideoState,
     controller: EmbedVideoController,
     onInteraction: () -> Unit,
+    onControlsHover: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.playerControlsHover(onControlsHover),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
             PlayerCenterControls(
                 isPlaying = state.isPlaying,
                 isBuffering = state.isBuffering,
@@ -545,7 +593,7 @@ private fun PlayerQualityChip(
 ) {
     if (qualityLabel == null) return
     val strings = LocalStrings.current
-    PlayerPillChip(
+    FullscreenPlayerChip(
         label = strings.playerQualityChip(qualityLabel),
         onClick = {
             onInteraction()
@@ -577,7 +625,11 @@ private fun PlayerBottomPanel(
     val dimens = AnixThemeTokens.dimens
     val strings = LocalStrings.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(dimens.spaceM),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, PLAYER_PANEL_BACKGROUND)))
+                .padding(horizontal = PLAYER_PANEL_INSET, vertical = dimens.spaceM),
         verticalArrangement = Arrangement.spacedBy(dimens.spaceS),
     ) {
         PlayerProgressBar(
@@ -602,7 +654,7 @@ private fun PlayerBottomPanel(
                 // Меньше двух озвучек — переключаться некуда, чип не рисуем вовсе (тот же принцип
                 // честного UI, что и у PiP-заглушки/качества выше — см. KDoc [PlayerOverlay]).
                 if (voiceTypes.size > 1) {
-                    PlayerPillChip(
+                    FullscreenPlayerChip(
                         label =
                             currentVoiceType?.let { strings.playerAudioChipLabel(it.name) }
                                 ?: strings.playerAudioLabel,
@@ -612,7 +664,7 @@ private fun PlayerBottomPanel(
                         },
                     )
                     if (currentVoiceType?.isSub == true) {
-                        PlayerPillChip(label = strings.releaseVoiceFilterSub, onClick = null)
+                        FullscreenPlayerChip(label = strings.releaseVoiceFilterSub, onClick = null)
                     }
                 }
                 PlayerQualityChip(
@@ -621,7 +673,7 @@ private fun PlayerBottomPanel(
                     onOpen = onOpenQualityPicker,
                 )
                 if (speedLabel != null) {
-                    PlayerPillChip(
+                    FullscreenPlayerChip(
                         label = speedLabel,
                         onClick = {
                             onInteraction()
@@ -1045,3 +1097,93 @@ internal val OVERLAY_CONTENT_COLOR = Color.White
 
 private val DEFAULT_ICON_SIZE = 32.dp
 private val PLAY_BUTTON_ICON_SIZE = 56.dp
+
+/** Mouse motion reveals controls; touch motion only holds an in-progress interaction. */
+@Composable
+private fun Modifier.playerPointerActivity(
+    onMouseActivity: () -> Unit,
+    onPressedChanged: (Boolean) -> Unit,
+): Modifier {
+    val activity by rememberUpdatedState(onMouseActivity)
+    val pressed by rememberUpdatedState(onPressedChanged)
+    return pointerInput(Unit) {
+        var lastActivity: Long? = null
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                pressed(event.changes.any { it.pressed })
+                val mouse = event.changes.firstOrNull { it.type == PointerType.Mouse }
+                if (mouse != null && (event.type == PointerEventType.Move || event.type == PointerEventType.Enter)) {
+                    val previous = lastActivity
+                    if (previous == null || mouse.uptimeMillis - previous >= MOUSE_ACTIVITY_REFRESH_MS) {
+                        lastActivity = mouse.uptimeMillis
+                        activity()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.playerControlsHover(onHover: (Boolean) -> Unit): Modifier {
+    val hover by rememberUpdatedState(onHover)
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.any { it.type == PointerType.Mouse }) {
+                    when (event.type) {
+                        PointerEventType.Enter -> hover(true)
+                        PointerEventType.Exit -> hover(false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Contrast is independent of the video frame and the selected application theme. */
+@Composable
+private fun FullscreenPlayerChip(
+    label: String,
+    onClick: (() -> Unit)?,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(PLAYER_CHIP_RADIUS)
+    val active = hovered || focused
+    var chip =
+        Modifier
+            .heightIn(min = PLAYER_CHIP_TARGET)
+            .clip(shape)
+            .background(if (active) PLAYER_CHIP_HIGHLIGHT else PLAYER_CHIP_BACKGROUND)
+            .border(PLAYER_CHIP_BORDER, Color.White.copy(alpha = if (active) 1f else PLAYER_CHIP_BORDER_ALPHA), shape)
+    if (onClick != null) {
+        chip =
+            chip
+                .hoverable(interaction)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                ).semantics { contentDescription = label }
+    }
+    Box(chip.padding(horizontal = PLAYER_CHIP_PADDING), contentAlignment = Alignment.Center) {
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+private const val MOUSE_ACTIVITY_REFRESH_MS = 400L
+private val PLAYER_PANEL_INSET = 24.dp
+private val PLAYER_PANEL_BACKGROUND = Color.Black.copy(alpha = 0.92f)
+private val PLAYER_CHIP_BACKGROUND = Color.Black.copy(alpha = 0.8f)
+
+@Suppress("MagicNumber") // hex-литерал цвета — то же исключение, что у `UP_NEXT_BACKGROUND`.
+private val PLAYER_CHIP_HIGHLIGHT = Color(0xFF34343B)
+private const val PLAYER_CHIP_BORDER_ALPHA = 0.55f
+private val PLAYER_CHIP_TARGET = 48.dp
+private val PLAYER_CHIP_RADIUS = 12.dp
+private val PLAYER_CHIP_BORDER = 1.dp
+private val PLAYER_CHIP_PADDING = 12.dp

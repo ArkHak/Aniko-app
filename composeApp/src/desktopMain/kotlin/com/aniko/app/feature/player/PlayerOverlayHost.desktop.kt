@@ -21,11 +21,13 @@ import androidx.compose.ui.window.WindowState
 import com.aniko.player.AllowMacFullScreenSpace
 import com.aniko.player.ClipToOwnerWindowCorners
 import com.aniko.player.isPlayerTestMode
+import com.aniko.player.isSingleWindowPlayer
 import com.aniko.player.trackScreenBounds
 import java.awt.AWTEvent
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.WindowEvent
+import java.util.UUID
 
 /**
  * Desktop-actual — см. KDoc [PlayerOverlayHost] (commonMain) за архитектурным обоснованием.
@@ -63,10 +65,11 @@ actual fun PlayerOverlayHost(
     onKeyEvent: (KeyEvent) -> Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    if (isPlayerTestMode()) {
+    if (isPlayerTestMode() || isSingleWindowPlayer()) {
         Box(modifier = modifier, content = content)
         return
     }
+    val windowTitle = remember { "Aniko player controls ${UUID.randomUUID()}" }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(modifier = modifier.trackScreenBounds { bounds = it })
 
@@ -118,7 +121,7 @@ actual fun PlayerOverlayHost(
         onCloseRequest = {},
         state = windowState,
         // Уникальный заголовок (не виден у undecorated-окна) — по нему находится NSWindow.
-        title = OVERLAY_WINDOW_TITLE,
+        title = windowTitle,
         undecorated = true,
         resizable = false,
         transparent = true,
@@ -156,9 +159,7 @@ actual fun PlayerOverlayHost(
         }
         // Как и видео-окно — по скруглённому силуэту главного окна (см. `ClipToOwnerWindowCorners`).
         ClipToOwnerWindowCorners(window)
-        AllowMacFullScreenSpace(window, OVERLAY_WINDOW_TITLE, keepOnTop = true)
+        AllowMacFullScreenSpace(window, windowTitle, keepOnTop = true)
         Box(modifier = Modifier.fillMaxSize(), content = content)
     }
 }
-
-private const val OVERLAY_WINDOW_TITLE = "Aniko player controls"
