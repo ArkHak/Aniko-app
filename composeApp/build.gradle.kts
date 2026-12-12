@@ -23,7 +23,7 @@ val desktopMainClass = "com.aniko.app.MainKt"
 // кодогенерация `BuildInfo.APP_VERSION` (commonMain, см. GenerateBuildInfoTask) — версия видна
 // в настройках приложения на Android/iOS/Desktop. Desktop `packageVersion` в конце файла —
 // ОТДЕЛЬНАЯ версия macOS-инсталлятора, сюда её не сводить (см. комментарий там).
-val anikoAppVersion = "0.4.0"
+val anikoAppVersion = "0.5.0"
 
 val generateBuildInfo =
     tasks.register<GenerateBuildInfoTask>("generateBuildInfo") {
@@ -168,7 +168,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aniko.app"
-        versionCode = 7
+        versionCode = 8
         versionName = anikoAppVersion
     }
 
