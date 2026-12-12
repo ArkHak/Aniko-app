@@ -29,3 +29,6 @@ keystore.properties
 
 # Python-байткод скриптов tools/
 __pycache__/
+
+# Локальные релизные артефакты (сборка вне CI, см. tools/public-release)
+release-dist/
