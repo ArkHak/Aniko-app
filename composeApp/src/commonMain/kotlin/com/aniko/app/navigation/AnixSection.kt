@@ -1,14 +1,14 @@
 package com.aniko.app.navigation
 
 /**
- * Пять секций адаптивного каркаса (P5.T5, трек A) — bottom bar (phone) / nav rail (tablet) /
+ * Шесть секций адаптивного каркаса (P5.T5, трек A) — bottom bar (phone) / nav rail (tablet) /
  * постоянный sidebar (desktop) переключаются по одному и тому же списку секций, различается только
  * визуальное представление. Список секций и их иконки/лейблы для каждого size class собирает
  * интегратор (шаг 6) вместе с `AdaptiveScaffold` трека A — здесь только сопоставление секция →
  * маршрут, без UI.
  *
- * Порядок и состав (P13.T1/T2 плана, сверка с мокапом Claude Design): `Home → Search → Library →
- * Schedule → Profile`, порядок объявления здесь = порядок вкладок в UI ([toNavItem] в `App.kt`
+ * Порядок и состав: `Home → Search → Library → Schedule → Tv → Profile`; порядок объявления
+ * здесь = порядок вкладок в UI ([toNavItem] в `App.kt`
  * строит список из `entries` без отдельной сортировки). Раньше было `Home, Search, Schedule,
  * Library, Settings` — мокап рисует `Главная → Каталог → Мои списки → Расписание → Профиль`,
  * поэтому `Schedule`/`Library` поменялись местами, а последняя вкладка теперь открывает
@@ -30,5 +30,6 @@ enum class AnixSection(
     Search(AnixDestination.Search),
     Library(AnixDestination.Library),
     Schedule(AnixDestination.Schedule),
+    Tv(AnixDestination.Tv),
     Profile(AnixDestination.Profile),
 }

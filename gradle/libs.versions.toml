@@ -10,6 +10,7 @@ targetSdk = "36"
 
 # --- Kotlin ecosystem ---
 coroutines = "1.11.0"
+datetime = "0.7.1"
 androidx-test-core = "1.6.1"
 androidx-test-runner = "1.6.2"
 serialization = "1.11.0"
@@ -99,6 +100,7 @@ plugin-sqldelight = { module = "app.cash.sqldelight:gradle-plugin", version.ref 
 
 # Kotlin
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }

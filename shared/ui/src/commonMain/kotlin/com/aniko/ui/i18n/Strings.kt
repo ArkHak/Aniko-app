@@ -38,7 +38,7 @@ interface Strings {
 
     // --- Навигация / каркас приложения ---
     // P13.T1 (сверка с мокапом Claude Design): порядок вкладок здесь = порядок в UI (см. KDoc
-    // `AnixSection` в `composeApp`) — Home → Catalog → Library → Schedule → Profile.
+    // `AnixSection` в `composeApp`) — Home → Catalog → Library → Schedule → TV → Profile.
     // `navCatalog` — переименован из `navSearch` (единственное использование — лейбл вкладки таб-
     // бара в `App.kt:toNavItem`, Kotlin-константа `AnixSection.Search` не переименована, см. её
     // KDoc). `navProfile` — новый ключ, вкладка `Settings` больше не в таб-баре (см. `settingsTitle`
@@ -50,9 +50,24 @@ interface Strings {
     val navCatalog: String
     val navLibrary: String
     val navSchedule: String
+    val navTv: String
     val navProfile: String
     val sessionExpiredMessage: String
     val backContentDescription: String
+
+    // --- Телеканалы ---
+    val tvTopotoonBadge: String
+    val tvTopotoonDescription: String
+    val tvWatchOnDeep: String
+    val tvProviderNote: String
+    val tvGuideTitle: String
+    val tvGuideYesterday: String
+    val tvGuideToday: String
+    val tvGuideTomorrow: String
+    val tvGuideNow: String
+    val tvGuideEmpty: String
+    val tvGuideError: String
+    val tvGuideLocalTime: String
 
     // --- Статусы списка (ListStatus) — переиспользуются в Library/Release/Profile/ReleaseCard ---
     val listStatusWatching: String

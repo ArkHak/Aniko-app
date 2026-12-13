@@ -31,6 +31,7 @@ import com.aniko.app.feature.schedule.ScheduleScreen
 import com.aniko.app.feature.search.SearchScreen
 import com.aniko.app.feature.settings.NotificationSettingsScreen
 import com.aniko.app.feature.settings.SettingsScreen
+import com.aniko.app.feature.tv.TvScreen
 import com.aniko.app.navigation.AnixDestination
 import com.aniko.app.navigation.DetailPaneRoute
 import com.aniko.app.navigation.DetailPaneStack
@@ -147,9 +148,10 @@ internal fun DetailPaneRoute.toDestination(): AnixDestination =
     }
 
 /**
- * Четыре list-секции каркаса (P5.T5) — каждая оборачивается в [ListDetailHost] (P5.T3).
+ * Пять корневых маршрутов каркаса (P5.T5): Home/Search/Schedule/Library оборачиваются в
+ * [ListDetailHost] (P5.T3), а TV пока содержит только список каналов без detail-панели.
  *
- * `enterTransition`/`exitTransition` = `None` на все четыре — иначе действует дефолт самого
+ * `enterTransition`/`exitTransition` = `None` на всех пяти — иначе действует дефолт самого
  * `NavHost` (не переопределён нигде в [AnixNavGraph]): `androidx.navigation:navigation-compose`
  * с версии 2.8 анимирует КАЖДЫЙ `composable()` без явного оверрайда через `fadeIn(tween(700))`/
  * `fadeOut(tween(700))` (сверено с реальным `NavHost.kt` из sources-jar артефакта
@@ -164,8 +166,8 @@ internal fun DetailPaneRoute.toDestination(): AnixDestination =
  * того, решает ли он замеченный джанк целиком. `titleDetailRoutes`/`chromeRoutes` ниже (drill-down
  * на карточку релиза/комментарии/плеер/настройки) сохраняют дефолтный fade — он уместен для
  * перехода "вглубь", не между вкладками. Единственное исключение — `AnixDestination.Profile`
- * в `chromeRoutes`: это 5-я вкладка таб-бара (см. [com.aniko.app.navigation.AnixSection]),
- * поэтому она обязана переключаться так же мгновенно, как и эти четыре, хотя физически объявлена
+ * в `chromeRoutes`: это 6-я вкладка таб-бара (см. [com.aniko.app.navigation.AnixSection]),
+ * поэтому она обязана переключаться так же мгновенно, как и эти пять, хотя физически объявлена
  * в другой функции (её `composable` читает `themeStore`/навигацию в `actions`, которых нет у
  * этой группы маршрутов, см. KDoc `chromeRoutes`).
  */
@@ -210,6 +212,13 @@ private fun NavGraphBuilder.listSectionRoutes(
     ) {
         ListDetailHost(paneStacks.forTab(DetailPaneTab.SCHEDULE)) { ScheduleScreen() }
     }
+    posterComposable<AnixDestination.Tv>(
+        enterTransition = { EnterTransition.None },
+        exitTransition = { listExitTransition() },
+        popEnterTransition = { listPopEnterTransition() },
+    ) {
+        TvScreen()
+    }
     posterComposable<AnixDestination.Library>(
         enterTransition = { EnterTransition.None },
         exitTransition = { listExitTransition() },
@@ -253,7 +262,7 @@ private fun NavGraphBuilder.titleDetailRoutes(
         val route: AnixDestination.ReleaseComments = entry.toRoute()
         ReleaseCommentsScreen(releaseId = route.releaseId)
     }
-    // Без анимаций (как и четыре таб-рута выше, см. KDoc `listSectionRoutes`): дефолтный
+    // Без анимаций (как и пять таб-рутов выше, см. KDoc `listSectionRoutes`): дефолтный
     // 700ms fade NavHost при входе/выходе плеера держал в композиции ДВА экрана плеера
     // одновременно (старый entry жив, пока не завершится exit-переход) — два живых WebView с
     // видео поверх друг друга («два плеера дублируются и накладываются», жалоба 2026-09-08,
@@ -299,8 +308,8 @@ private fun NavGraphBuilder.titleDetailRoutes(
  * пользователя; переключателя языка там больше нет (убран 2026-09-17 как дубль пункта «Язык»).
  *
  * `AnixDestination.Profile` ниже явно оверрайдит `enterTransition`/`exitTransition` на `None` —
- * это 5-я вкладка таб-бара (см. [AnixSection]), обязана переключаться так же мгновенно, как
- * четыре маршрута `listSectionRoutes` (см. её подробный KDoc), просто физически объявлена здесь,
+ * это 6-я вкладка таб-бара (см. [AnixSection]), обязана переключаться так же мгновенно, как
+ * пять маршрутов `listSectionRoutes` (см. её подробный KDoc), просто физически объявлена здесь,
  * а не там, по причинам выше (тема/навигация в `actions`), не по причине другого UX-поведения.
  * Остальные маршруты этой функции (Settings/Notifications/Feed/Collections/TokenGallery/
  * NotificationSettings) — дочерние drill-down экраны, дефолтный fade для них уместен.
@@ -325,8 +334,8 @@ private fun NavGraphBuilder.chromeRoutes(
         )
     }
     composable<AnixDestination.Profile>(
-        // Profile — 5-я вкладка таб-бара (см. KDoc функции выше и KDoc `listSectionRoutes`) —
-        // должна переключаться так же мгновенно, как Home/Search/Schedule/Library, а не с
+        // Profile — 6-я вкладка таб-бара (см. KDoc функции выше и KDoc `listSectionRoutes`) —
+        // должна переключаться так же мгновенно, как Home/Search/Schedule/Tv/Library, а не с
         // дефолтным 700ms fade `navigation-compose`.
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },

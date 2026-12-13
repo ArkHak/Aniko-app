@@ -135,6 +135,10 @@ sealed interface AnixDestination {
     @Serializable
     data object Schedule : AnixDestination
 
+    /** Каталог телеканалов с переходом к официальным плеерам провайдеров. */
+    @Serializable
+    data object Tv : AnixDestination
+
     /** Комментарии к релизу — отдельный маршрут (не параметр ReleaseDetails), см. журнал Фазы 5:
      * своя пагинация/сортировка (ReleaseCommentApi), не раздувает ReleaseDetailsUiState, и на
      * wide-экранах открывается как отдельный элемент pane-стека поверх Details. */
@@ -145,8 +149,8 @@ sealed interface AnixDestination {
 }
 
 /**
- * Единственный корректный способ попасть на одну из пяти "корневых" секций таб-бара
- * ([AnixDestination.Home]/`.Search`/`.Library`/`.Schedule`/`.Profile`) — используется и
+ * Единственный корректный способ попасть на одну из шести "корневых" секций таб-бара
+ * ([AnixDestination.Home]/`.Search`/`.Library`/`.Schedule`/`.Tv`/`.Profile`) — используется и
  * `onItemClick` таб-бара (`AnixAppScaffold` в `App.kt`), и быстрыми ссылками с самого Home
  * (`listSectionRoutes` в `App.kt`: "Открыть: Каталог"/"Расписание"/"Библиотека").
  *

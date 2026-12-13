@@ -250,6 +250,7 @@ private fun AnixSection.toNavItem(strings: Strings): AdaptiveNavItem =
         AnixSection.Search -> AdaptiveNavItem(name, strings.navCatalog, "grid_view")
         AnixSection.Library -> AdaptiveNavItem(name, strings.navLibrary, "bookmark")
         AnixSection.Schedule -> AdaptiveNavItem(name, strings.navSchedule, "calendar_month")
+        AnixSection.Tv -> AdaptiveNavItem(name, strings.navTv, "video_library")
         AnixSection.Profile -> AdaptiveNavItem(name, strings.navProfile, "person")
     }
 

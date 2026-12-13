@@ -34,6 +34,9 @@ object AnixTestTags {
     /** Корень [com.aniko.app.feature.schedule.ScheduleScreen]. */
     const val SCHEDULE_SCREEN_ROOT: String = "schedule_screen_root"
 
+    /** Корень [com.aniko.app.feature.tv.TvScreen]. */
+    const val TV_SCREEN_ROOT: String = "tv_screen_root"
+
     /** Корень [com.aniko.app.feature.library.LibraryScreen]. */
     const val LIBRARY_SCREEN_ROOT: String = "library_screen_root"
 

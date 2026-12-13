@@ -50,6 +50,8 @@ import com.aniko.data.sync.SyncCoordinator
 import com.aniko.data.sync.SyncQueueWorker
 import com.aniko.data.theme.AppIconStore
 import com.aniko.data.theme.ThemeStore
+import com.aniko.data.tv.PublicTvGuideApi
+import com.aniko.data.tv.TvGuideApi
 import com.aniko.data.voicepin.LocalVoicePinStore
 import com.aniko.data.voicepreference.TitleVoicePreferenceStore
 import com.aniko.network.ApiConfig
@@ -57,11 +59,13 @@ import com.aniko.network.GEO_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.IMAGE_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.SKIP_TIMES_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.SessionInvalidator
+import com.aniko.network.TV_GUIDE_HTTP_CLIENT_QUALIFIER
 import com.aniko.network.TokenProvider
 import com.aniko.network.createAnixHttpClient
 import com.aniko.network.createAnixImageHttpClient
 import com.aniko.network.createGeoHttpClient
 import com.aniko.network.createSkipTimesHttpClient
+import com.aniko.network.createTvGuideHttpClient
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -129,6 +133,10 @@ val dataModule =
         single<HttpClient>(named(SKIP_TIMES_HTTP_CLIENT_QUALIFIER)) { createSkipTimesHttpClient() }
         single<SkipTimesApi> { PublicSkipTimesApi(client = get(named(SKIP_TIMES_HTTP_CLIENT_QUALIFIER))) }
         single { SkipTimesRepository(api = get(), settings = get(), clock = get()) }
+
+        // Публичная телепрограмма deep: отдельный клиент без токена Anixart и без видеопотока.
+        single<HttpClient>(named(TV_GUIDE_HTTP_CLIENT_QUALIFIER)) { createTvGuideHttpClient() }
+        single<TvGuideApi> { PublicTvGuideApi(client = get(named(TV_GUIDE_HTTP_CLIENT_QUALIFIER))) }
 
         single<HttpClient> {
             createAnixHttpClient(

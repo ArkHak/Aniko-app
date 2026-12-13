@@ -18,6 +18,7 @@ import com.aniko.app.feature.schedule.ScheduleViewModel
 import com.aniko.app.feature.search.SearchViewModel
 import com.aniko.app.feature.settings.NotificationSettingsViewModel
 import com.aniko.app.feature.settings.SettingsViewModel
+import com.aniko.app.feature.tv.TvViewModel
 import com.aniko.app.notification.AppNotificationContentFactory
 import com.aniko.data.di.APP_SCOPE
 import com.aniko.data.notification.NotificationContentFactory
@@ -92,6 +93,7 @@ val appModule =
         viewModelOf(::ProfileViewModel)
         viewModelOf(::TokenGalleryViewModel)
         viewModelOf(::ScheduleViewModel)
+        viewModelOf(::TvViewModel)
         viewModelOf(::CommentsViewModel)
         viewModelOf(::NotificationsViewModel)
         viewModelOf(::FeedViewModel)
