@@ -571,7 +571,8 @@ class ReleaseDetailsViewModel(
         position: Int,
     ): PlayTarget? {
         val types = _uiState.value.voiceTypes.ifEmpty { episodeRepository.voiceTypes(releaseId) }
-        for (type in types) {
+        val saved = titleVoicePreferenceStore.load(releaseId)?.takeIf { it.sourceId == sourceId }
+        for (type in types.sortedByDescending { it.id == saved?.typeId }) {
             val sources = episodeRepository.sources(releaseId, type.id)
             val source = sources.firstOrNull { it.id == sourceId } ?: continue
             val episodes = episodeRepository.episodes(releaseId, type.id, sourceId)

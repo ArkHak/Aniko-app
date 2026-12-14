@@ -9,7 +9,7 @@
 
 <br/>
 
-[![Релиз](https://img.shields.io/badge/релиз-v0.4.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.4.0)
+[![Релиз](https://img.shields.io/badge/релиз-v0.6.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.6.0)
 [![Установки](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-ru.json&style=for-the-badge)](#-скачивания)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
 [![Платформы](https://img.shields.io/badge/iOS%20·%20Android%20·%20macOS-0A0C12?style=for-the-badge)](#-скачать)
@@ -34,7 +34,7 @@
 > кодовой базе, и это полноценные клиенты, а не заглушки.
 
 > [!NOTE]
-> **Статус: ранний публичный релиз (v0.4.0).** Приложением можно пользоваться уже сейчас, но проект
+> **Статус: ранний публичный релиз (v0.6.0).** Приложением можно пользоваться уже сейчас, но проект
 > активно развивается: возможны баги, часть функций Anixart ещё не реализована, а формат локальных
 > данных между версиями может меняться.
 
@@ -44,9 +44,9 @@
 
 | Платформа | Файл | Размер | Требования | Как поставить |
 |---|---|---|---|---|
-| 🤖 **Android** | `aniko-v0.4.0-android.apk` | 4,7 МБ | Android 8.0+ (API 26) | [инструкция](#-android) |
-| 🍎 **iPhone / iPad** | `aniko-v0.4.0-ios-unsigned.ipa` | 17 МБ | iOS 15+ | [инструкция](#-iphone-без-платного-apple-developer) |
-| 💻 **macOS** | `aniko-v0.4.0-macos.dmg` | 203 МБ | Mac на Apple Silicon (M1 и новее) | [инструкция](#-macos) |
+| 🤖 **Android** | `aniko-v0.6.0-android.apk` | 4,7 МБ | Android 8.0+ (API 26) | [инструкция](#-android) |
+| 🍎 **iPhone / iPad** | `aniko-v0.6.0-ios-unsigned.ipa` | 17 МБ | iOS 15+ | [инструкция](#-iphone-без-платного-apple-developer) |
+| 💻 **macOS** | `aniko-v0.6.0-macos.dmg` | 203 МБ | Mac на Apple Silicon (M1 и новее) | [инструкция](#-macos) |
 
 > Приложение бесплатное и без рекламы. Для входа нужен аккаунт Anixart (его можно создать прямо в приложении).
 
@@ -135,7 +135,7 @@
 
 ### 🤖 Android
 
-1. Скачайте `aniko-v0.4.0-android.apk` со страницы [Releases](https://github.com/ArkHak/Aniko-app/releases).
+1. Скачайте `aniko-v0.6.0-android.apk` со страницы [Releases](https://github.com/ArkHak/Aniko-app/releases).
 2. Разрешите установку из неизвестных источников. Обычно Android предложит это сам: при первом открытии APK
    нажмите «Настройки» и включите «Разрешить установку из этого источника». Если окна нет, включите вручную:
    *Настройки → Приложения → Специальный доступ → Установка неизвестных приложений* → выберите браузер или
@@ -185,7 +185,7 @@ Apple требует подпись для *любого* приложения �
 
 <br/>
 
-1. Скачайте `aniko-v0.4.0-ios-unsigned.ipa` со страницы [Releases](https://github.com/ArkHak/Aniko-app/releases)
+1. Скачайте `aniko-v0.6.0-ios-unsigned.ipa` со страницы [Releases](https://github.com/ArkHak/Aniko-app/releases)
    на iPhone (или перенесите файл на него).
 2. Установите [AltServer](https://altstore.io/) (Mac/Windows) или [SideStore](https://sidestore.io/) и
    войдите своим бесплатным Apple ID.
@@ -202,7 +202,7 @@ Apple требует подпись для *любого* приложения �
 <br/>
 
 1. Скачайте [Sideloadly](https://sideloadly.io/) и подключите iPhone кабелем.
-2. Перетащите `aniko-v0.4.0-ios-unsigned.ipa` в окно, укажите бесплатный Apple ID и нажмите **Start**.
+2. Перетащите `aniko-v0.6.0-ios-unsigned.ipa` в окно, укажите бесплатный Apple ID и нажмите **Start**.
 3. Доверьте разработчику: *Настройки → Основные → VPN и управление устройством*.
 4. Раз в 7 дней повторяйте установку, чтобы продлить подпись.
 
@@ -213,7 +213,7 @@ Apple требует подпись для *любого* приложения �
 
 ### 💻 macOS
 
-1. Скачайте `aniko-v0.4.0-macos.dmg`, откройте его и перетащите **Aniko** в папку *Программы*.
+1. Скачайте `aniko-v0.6.0-macos.dmg`, откройте его и перетащите **Aniko** в папку *Программы*.
    Устанавливать VLC не нужно — его библиотеки уже встроены в приложение.
 2. Запустите Aniko. Сборка подписана ad-hoc и не нотаризована Apple, поэтому Gatekeeper при первом
    запуске откажет («приложение повреждено» или «не удалось проверить разработчика»). Любой из способов:

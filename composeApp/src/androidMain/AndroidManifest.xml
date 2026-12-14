@@ -11,6 +11,10 @@
          экран «Установка неизвестных приложений» для Aniko недоступен (см. `AndroidAppUpdateInstaller`). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <queries>
+        <package android:name="tv.glint.home" />
+    </queries>
+
     <application
         android:name=".AnixApplication"
         android:allowBackup="false"
@@ -29,6 +33,11 @@
         <receiver
             android:name=".update.AppUpdateInstallReceiver"
             android:exported="false" />
+
+        <provider
+            android:name=".GlintProvider"
+            android:authorities="com.aniko.app.glint"
+            android:exported="true" />
 
         <activity
             android:name=".MainActivity"

@@ -223,6 +223,7 @@ val dataModule =
             UserDataCleaner(
                 settings = get(),
                 userDataStore = get(),
+                positions = get(),
                 sessionScopedStates =
                     listOf(
                         SessionScopedState { get<LibraryRepository>().clearSessionState() },

@@ -11,6 +11,16 @@ import com.aniko.app.feature.player.PlayerPipModeBridge
 import com.aniko.app.navigation.DeepLinkDispatcher
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        GlintSync.start(applicationContext)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        GlintSync.refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

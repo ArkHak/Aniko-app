@@ -1,5 +1,6 @@
 package com.aniko.data.session
 
+import com.aniko.data.playerposition.LocalPlayerPositionStore
 import com.aniko.database.store.UserDataStore
 import com.russhwolf.settings.Settings
 
@@ -27,6 +28,7 @@ class UserDataCleaner(
     private val settings: Settings,
     private val userDataStore: UserDataStore,
     private val sessionScopedStates: List<SessionScopedState>,
+    private val positions: LocalPlayerPositionStore = LocalPlayerPositionStore(settings),
 ) {
     /** Явный выход из аккаунта: стирает данные аккаунта и забывает владельца. */
     suspend fun clear() {
@@ -45,6 +47,7 @@ class UserDataCleaner(
     }
 
     private suspend fun wipe() {
+        positions.clearAll()
         userDataStore.clearAll()
         sessionScopedStates.forEach { it.clearSessionState() }
     }

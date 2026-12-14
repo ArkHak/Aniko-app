@@ -631,7 +631,7 @@ class PlayerViewModel(
                 if (progress != null && progress >= RESUME_NEAR_END_PROGRESS) {
                     positionStore.clear(positionKey)
                 } else {
-                    positionStore.save(positionKey, currentMs)
+                    positionStore.save(positionKey, currentMs, durationMs)
                 }
             }
         }
