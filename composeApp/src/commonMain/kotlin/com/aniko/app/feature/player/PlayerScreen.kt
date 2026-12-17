@@ -45,6 +45,7 @@ import com.aniko.player.PlaybackSource
 import com.aniko.player.isEpisodeFinished
 import com.aniko.player.isNearEnd
 import com.aniko.player.measuredQualityLabel
+import com.aniko.player.playerOpensFullscreen
 import com.aniko.player.rememberEmbedVideoController
 import com.aniko.player.secondsToEpisodeEnd
 import com.aniko.ui.component.AnixEmptyState
@@ -273,7 +274,12 @@ fun PlayerScreen(
                     // его BackHandler побеждает при `showAudioPicker == true`. Шторка серий —
                     // по тому же приоритету: последняя в композиции побеждает.
                     BackHandler(
-                        enabled = !showAudioPicker && !showEpisodesPicker && isFullscreen && videoState.isVideoFound,
+                        enabled =
+                            !playerOpensFullscreen() &&
+                                !showAudioPicker &&
+                                !showEpisodesPicker &&
+                                isFullscreen &&
+                                videoState.isVideoFound,
                     ) {
                         viewModel.setFullscreen(false)
                     }
@@ -283,6 +289,24 @@ fun PlayerScreen(
                     BackHandler(enabled = showEpisodesPicker) {
                         showEpisodesPicker = false
                     }
+                    BackHandler(enabled = showQualityPicker) {
+                        showQualityPicker = false
+                    }
+                    BackHandler(enabled = showSpeedPicker) {
+                        showSpeedPicker = false
+                    }
+                    // Android TV открывает плеер сразу fullscreen: compact-шага нет, поэтому системная
+                    // Back должна явно вызывать тот же выход, что экранная стрелка. На Desktop этот
+                    // expect/actual — no-op; мобильный compact-флоу условие не затрагивает.
+                    BackHandler(
+                        enabled =
+                            playerOpensFullscreen() &&
+                                !showAudioPicker &&
+                                !showEpisodesPicker &&
+                                !showQualityPicker &&
+                                !showSpeedPicker,
+                        onBack = onBack,
+                    )
 
                     // Переход на другую серию — навигация на тот же маршрут с другой позицией
                     // (`+1` следующая, `-1` предыдущая, любая — выбор из шторки серий).
@@ -584,6 +608,8 @@ fun PlayerScreen(
                                         controller,
                                         enabled = controller.isSupported,
                                         onSkip = skipActive.takeIf { activeSkip != null },
+                                        onNextEpisode = openNextEpisode.takeIf { state.hasNextEpisode },
+                                        onPreviousEpisode = openPrevEpisode.takeIf { state.hasPrevEpisode },
                                     ),
                         ) {
                             val targetVideoHeight =
@@ -732,6 +758,11 @@ fun PlayerScreen(
                                                 pictureInPicture
                                                     .takeIf { it.isSupported && videoState.isVideoFound }
                                                     ?.let { pip -> { pip.enter() } },
+                                            controlsHeldOpen =
+                                                showAudioPicker ||
+                                                    showEpisodesPicker ||
+                                                    showQualityPicker ||
+                                                    showSpeedPicker,
                                         )
                                     } else if (!pipActive) {
                                         CompactPlayerChrome(

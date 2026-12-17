@@ -102,6 +102,44 @@ interface Strings {
     /** Сноска внизу auth-экранов: учётные данные общие с сервисом Anixart. */
     val loginAnixartCredentialsNote: String
 
+    // --- QR-вход на Android TV с подтверждением на Android-телефоне ---
+    val loginTvQrAction: String
+    val tvPairingTitle: String
+    val tvPairingScanInstruction: String
+    val tvPairingSameWifi: String
+    val tvPairingCodeLabel: String
+    val tvPairingQrDescription: String
+    val tvPairingRefresh: String
+    val tvPairingBackToPassword: String
+    val tvPairingWaiting: String
+    val tvPairingExpired: String
+    val tvPairingError: String
+    val tvPairingAccepted: String
+    val tvPairingRetry: String
+    val settingsTvPairing: String
+    val settingsTvPairingHint: String
+    val phonePairingScannerHint: String
+    val phonePairingCameraPermission: String
+    val phonePairingCameraPermissionAction: String
+    val phonePairingConfirmTitle: String
+    val phonePairingConfirmHint: String
+    val phonePairingCodeLabel: String
+    val phonePairingConfirmAction: String
+    val phonePairingSending: String
+    val phonePairingSuccessTitle: String
+    val phonePairingSuccessHint: String
+    val phonePairingDone: String
+    val phonePairingRescan: String
+    val phonePairingRetry: String
+    val phonePairingInvalidQr: String
+    val phonePairingExpired: String
+    val phonePairingNetworkError: String
+    val phonePairingRejected: String
+    val phonePairingUnauthorized: String
+    val phonePairingUnavailable: String
+
+    fun tvPairingRemaining(seconds: Int): String
+
     val registerTitle: String
     val registerEmailLabel: String
     val registerConfirmPasswordLabel: String
@@ -485,6 +523,7 @@ interface Strings {
     // рельсы под макет; [homeRecommendations] (была своя рельса-паджинатор) удалён вместе с
     // рендером самой рельсы — мёртвый ключ нигде больше не использовался.
     val homeBannerTitle: String
+    val tvHeroMoreInfo: String
     val homeQuickActionPopular: String
     val homeQuickActionSchedule: String
     val homeQuickActionFilter: String

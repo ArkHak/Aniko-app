@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
  * не влияют на результат, пока не очищено поле поиска — это то самое "где осмысленно" из брифа
  * P7, задокументированное здесь как принятое решение, а не забытый край.
  *
- * `tab` тоже применяется только в режиме фильтра (маппится в `CatalogFilter.sort` — см.
- * [CatalogTab.sort]) — у поиска по строке нет параметра сортировки на сервере.
+ * `tab` тоже применяется только в режиме фильтра: явный выбор вкладки записывает
+ * [CatalogTab.sort] в [filterState]. Сортировка, принесённая deep link, действует до такого выбора.
  *
  * ## Debounce
  * Дебаунсится ТОЛЬКО текст поиска, и не фиксированным окном, а через
@@ -60,7 +60,6 @@ class SearchViewModel(
     private val searchHistoryStore: SearchHistoryStore,
 ) : BaseViewModel<SearchState, SearchIntent, SearchEffect>(initialState = SearchState()) {
     private val queryState = MutableStateFlow("")
-    private val tabState = MutableStateFlow(CatalogTab.All)
     private val filterState = MutableStateFlow(CatalogFilter())
 
     /** Пагинатор активного режима — нужен, чтобы [handleIntent] знал, у кого просить страницу. */
@@ -87,8 +86,8 @@ class SearchViewModel(
                 .debounce { raw -> if (raw.isBlank()) NO_DEBOUNCE_MILLIS else SEARCH_DEBOUNCE_MILLIS }
                 .distinctUntilChanged()
 
-        combine(debouncedQuery, tabState, filterState) { query, tab, filter ->
-            RequestKey(query = query.trim(), effectiveFilter = filter.copy(sort = tab.sort))
+        combine(debouncedQuery, filterState) { query, filter ->
+            RequestKey(query = query.trim(), effectiveFilter = filter)
         }.distinctUntilChanged()
             .flatMapLatest { key ->
                 val paginator =
@@ -120,7 +119,7 @@ class SearchViewModel(
 
             is SearchIntent.TabSelected -> {
                 updateState { copy(tab = intent.tab) }
-                tabState.value = intent.tab
+                updateFilter { copy(sort = intent.tab.sort) }
             }
 
             is SearchIntent.StatusToggled ->

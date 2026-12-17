@@ -8,6 +8,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -24,6 +25,7 @@ import com.aniko.app.feature.gallery.TokenGalleryScreen
 import com.aniko.app.feature.home.HomeScreen
 import com.aniko.app.feature.library.LibraryScreen
 import com.aniko.app.feature.notifications.NotificationsScreen
+import com.aniko.app.feature.pairing.PhoneTvPairingScreen
 import com.aniko.app.feature.player.PlayerScreen
 import com.aniko.app.feature.profile.ProfileScreen
 import com.aniko.app.feature.release.ReleaseDetailsScreen
@@ -31,6 +33,9 @@ import com.aniko.app.feature.schedule.ScheduleScreen
 import com.aniko.app.feature.search.SearchScreen
 import com.aniko.app.feature.settings.NotificationSettingsScreen
 import com.aniko.app.feature.settings.SettingsScreen
+import com.aniko.app.feature.television.TelevisionCatalogScreen
+import com.aniko.app.feature.television.TelevisionHomeScreen
+import com.aniko.app.feature.television.TelevisionReleaseDetailsScreen
 import com.aniko.app.feature.tv.TvScreen
 import com.aniko.app.navigation.AnixDestination
 import com.aniko.app.navigation.DetailPaneRoute
@@ -42,6 +47,7 @@ import com.aniko.app.navigation.TitleNavigator
 import com.aniko.app.navigation.navigateToTabRoot
 import com.aniko.data.locale.LocaleStore
 import com.aniko.data.theme.ThemeStore
+import com.aniko.player.isAndroidTv
 import com.aniko.ui.transition.LocalPosterVisibilityScope
 import com.aniko.ui.transition.LocalSharedTransitionScope
 
@@ -62,6 +68,7 @@ internal fun AnixNavGraph(
     themeStore: ThemeStore,
     modifier: Modifier = Modifier,
 ) {
+    val television = remember { isAndroidTv() }
     // P17.T4 — корень shared-element переходов (постер карточки → обложка экрана тайтла), см.
     // `com.aniko.ui.transition.SharedPoster.kt`. Маршруты отдают свой анимационный scope через
     // [WithPosterTransitionScope].
@@ -71,8 +78,8 @@ internal fun AnixNavGraph(
                 navController = navController,
                 startDestination = AnixDestination.Home,
             ) {
-                listSectionRoutes(navController, paneStacks, titleNavigator)
-                titleDetailRoutes(navController, titleNavigator)
+                listSectionRoutes(navController, paneStacks, titleNavigator, television)
+                titleDetailRoutes(navController, titleNavigator, television)
                 chromeRoutes(navController, paneStacks, titleNavigator, localeStore, themeStore)
             }
         }
@@ -175,25 +182,30 @@ private fun NavGraphBuilder.listSectionRoutes(
     navController: NavHostController,
     paneStacks: DetailPaneStacks,
     titleNavigator: TitleNavigator,
+    television: Boolean,
 ) {
     posterComposable<AnixDestination.Home>(
         enterTransition = { EnterTransition.None },
         exitTransition = { listExitTransition() },
         popEnterTransition = { listPopEnterTransition() },
     ) {
-        ListDetailHost(paneStacks.forTab(DetailPaneTab.HOME)) {
-            HomeScreen(
-                onReleaseClick = titleNavigator::openTitle,
-                onCatalogClick = { navController.navigateToTabRoot(AnixDestination.Search) },
-                onScheduleClick = { navController.navigateToTabRoot(AnixDestination.Schedule) },
-                // Track C (2026-09-04): в макете плитка "Filters" (была "Library") ведёт в тот же
-                // Catalog, что и "Popular" — не в `AnixDestination.Library` (он остаётся доступен
-                // через нижнюю навигацию, вкладка "Мои списки", просто эта конкретная плитка Home
-                // больше туда не ведёт, см. KDoc `HomeQuickActions`).
-                onFilterClick = { navController.navigateToTabRoot(AnixDestination.Search) },
-                onFeedClick = { navController.navigate(AnixDestination.Feed) },
-                onCollectionsClick = { navController.navigate(AnixDestination.Collections) },
-            )
+        if (television) {
+            TelevisionHomeScreen(onReleaseClick = titleNavigator::openTitle)
+        } else {
+            ListDetailHost(paneStacks.forTab(DetailPaneTab.HOME)) {
+                HomeScreen(
+                    onReleaseClick = titleNavigator::openTitle,
+                    onCatalogClick = { navController.navigateToTabRoot(AnixDestination.Search) },
+                    onScheduleClick = { navController.navigateToTabRoot(AnixDestination.Schedule) },
+                    // Track C (2026-09-04): в макете плитка "Filters" (была "Library") ведёт в тот же
+                    // Catalog, что и "Popular" — не в `AnixDestination.Library` (он остаётся доступен
+                    // через нижнюю навигацию, вкладка "Мои списки", просто эта конкретная плитка Home
+                    // больше туда не ведёт, см. KDoc `HomeQuickActions`).
+                    onFilterClick = { navController.navigateToTabRoot(AnixDestination.Search) },
+                    onFeedClick = { navController.navigate(AnixDestination.Feed) },
+                    onCollectionsClick = { navController.navigate(AnixDestination.Collections) },
+                )
+            }
         }
     }
     posterComposable<AnixDestination.Search>(
@@ -201,8 +213,12 @@ private fun NavGraphBuilder.listSectionRoutes(
         exitTransition = { listExitTransition() },
         popEnterTransition = { listPopEnterTransition() },
     ) {
-        ListDetailHost(paneStacks.forTab(DetailPaneTab.SEARCH)) {
-            SearchScreen(onReleaseClick = titleNavigator::openTitle)
+        if (television) {
+            TelevisionCatalogScreen(onReleaseClick = titleNavigator::openTitle)
+        } else {
+            ListDetailHost(paneStacks.forTab(DetailPaneTab.SEARCH)) {
+                SearchScreen(onReleaseClick = titleNavigator::openTitle)
+            }
         }
     }
     posterComposable<AnixDestination.Schedule>(
@@ -240,6 +256,7 @@ private fun NavGraphBuilder.listSectionRoutes(
 private fun NavGraphBuilder.titleDetailRoutes(
     navController: NavHostController,
     titleNavigator: TitleNavigator,
+    television: Boolean,
 ) {
     // Без перелёта постера (обычный `composable`, без scope для `sharedPosterTarget`): переход —
     // shared axis Z, см. KDoc `TitleTransitions.kt`.
@@ -250,13 +267,23 @@ private fun NavGraphBuilder.titleDetailRoutes(
         popExitTransition = { titlePopExitTransition() },
     ) { entry ->
         val route: AnixDestination.ReleaseDetails = entry.toRoute()
-        ReleaseDetailsScreen(
-            releaseId = route.releaseId,
-            pendingEpisodeSourceId = route.pendingEpisodeSourceId,
-            pendingEpisodePosition = route.pendingEpisodePosition,
-            pendingVoiceTypeId = route.pendingVoiceTypeId,
-            onEpisodeClick = titleNavigator::openPlayer,
-        )
+        if (television) {
+            TelevisionReleaseDetailsScreen(
+                releaseId = route.releaseId,
+                pendingEpisodeSourceId = route.pendingEpisodeSourceId,
+                pendingEpisodePosition = route.pendingEpisodePosition,
+                pendingVoiceTypeId = route.pendingVoiceTypeId,
+                onEpisodeClick = titleNavigator::openPlayer,
+            )
+        } else {
+            ReleaseDetailsScreen(
+                releaseId = route.releaseId,
+                pendingEpisodeSourceId = route.pendingEpisodeSourceId,
+                pendingEpisodePosition = route.pendingEpisodePosition,
+                pendingVoiceTypeId = route.pendingVoiceTypeId,
+                onEpisodeClick = titleNavigator::openPlayer,
+            )
+        }
     }
     composable<AnixDestination.ReleaseComments> { entry ->
         val route: AnixDestination.ReleaseComments = entry.toRoute()
@@ -327,6 +354,7 @@ private fun NavGraphBuilder.chromeRoutes(
         SettingsScreen(
             onBack = { navController.popBackStack() },
             onNotificationsClick = { navController.navigate(AnixDestination.NotificationSettings) },
+            onTvPairingClick = { navController.navigate(AnixDestination.TvPairing) },
             languageTag = languageTag,
             onLanguageTagChange = localeStore::setLanguageTag,
             themeMode = themeMode,
@@ -378,5 +406,8 @@ private fun NavGraphBuilder.chromeRoutes(
     }
     composable<AnixDestination.NotificationSettings> {
         NotificationSettingsScreen(onBack = { navController.popBackStack() })
+    }
+    composable<AnixDestination.TvPairing> {
+        PhoneTvPairingScreen(onBack = { navController.popBackStack() })
     }
 }

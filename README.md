@@ -5,14 +5,14 @@
 # Aniko
 
 **Неофициальный мультиплатформенный клиент [Anixart](https://anixart.tv)**<br/>
-для iPhone, Android и Mac — одна кодовая база на Kotlin Multiplatform
+для iPhone, Android, Android TV и Mac — одна кодовая база на Kotlin Multiplatform
 
 <br/>
 
 [![Релиз](https://img.shields.io/badge/релиз-v0.6.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.6.0)
 [![Установки](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-ru.json&style=for-the-badge)](#-скачивания)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
-[![Платформы](https://img.shields.io/badge/iOS%20·%20Android%20·%20macOS-0A0C12?style=for-the-badge)](#-скачать)
+[![Платформы](https://img.shields.io/badge/iOS%20·%20Android%20·%20Android%20TV%20·%20macOS-0A0C12?style=for-the-badge)](#-скачать)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/ArkHak/Aniko-app/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/ArkHak/Aniko-app/actions/workflows/ci.yml)
 [![Telegram](https://img.shields.io/badge/Telegram-aniko__portal-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/aniko_portal)
@@ -112,7 +112,7 @@
 
 ### 🎨 Интерфейс
 - Дизайн в духе iOS HIG с материалом Liquid Glass
-- Адаптивные раскладки: телефон · планшет · desktop
+- Адаптивные раскладки: телефон · планшет · Android TV · desktop
 - Скелетоны загрузки по форме контента, нативное окно на macOS
 - Светлая и тёмная темы, RU / EN
 - Ссылки `aniko://release/…` для открытия релиза и серии — при отправке ссылки
@@ -126,6 +126,12 @@
 **Аккаунт и данные.** Вход и синхронизация идут через официальный аккаунт Anixart: списки, история
 и прогресс совпадают с тем, что вы видите в оригинальном приложении. Токен сессии хранится только на
 устройстве (Keychain на iOS/macOS, шифрованное хранилище на Android).
+
+**Android TV / Google TV.** Один Android‑APK автоматически открывает на TV отдельный 10-foot
+интерфейс: главная с подборками, каталог, карточка тайтла, плеер и управление с пульта. Войти можно
+по логину и паролю или по QR‑коду через Android‑телефон, а лаунчер Glint показывает продолжение
+просмотра, историю, избранное и новые серии. Полный TV‑интерфейс готовится к релизу после v0.6.0 —
+[как установить, пользоваться и собрать его из исходников](docs/ANDROID_TV.md).
 
 **Чего пока нет.** Мгновенных push-уведомлений (новые серии приходят через периодический опрос)
 и каталога достижений (показываются только уже полученные значки), а качество/субтитры/аудиодорожка недоступны там, где видео открывается во встроенной
@@ -234,7 +240,9 @@ Apple требует подпись для *любого* приложения �
 
 Aniko откроет экран входа. Введите логин и пароль от аккаунта Anixart либо нажмите
 «Регистрация» — создание аккаунта (с подтверждением по коду из письма) встроено в приложение. Без
-входа приложение не работает: каталог и профиль привязаны к аккаунту.
+входа приложение не работает: каталог и профиль привязаны к аккаунту. На TV с новым интерфейсом
+можно выбрать **«Войти по QR‑коду»** и подтвердить вход на Android‑телефоне —
+[инструкция](docs/ANDROID_TV.md#вход-на-tv-по-qr-коду).
 
 ### 🔄 Обновления
 
@@ -311,7 +319,7 @@ Aniko уже стоит и подписана другим ключом — сн
 
 ## 📚 Для разработчиков
 
-Исходный код открыт. Сборка из исходников, архитектура и тесты описаны в [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), описание API Anixart — в [`docs/api/ANIXART_API.md`](docs/api/ANIXART_API.md).
+Исходный код открыт. Сборка из исходников, архитектура и тесты описаны в [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), TV‑версия — в [`docs/ANDROID_TV.md`](docs/ANDROID_TV.md), описание API Anixart — в [`docs/api/ANIXART_API.md`](docs/api/ANIXART_API.md).
 
 ## 📜 Правовая информация
 

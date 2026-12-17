@@ -43,6 +43,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.aniko.app.feature.pairing.TvQrLoginScreen
+import com.aniko.app.feature.player.BackHandler
+import com.aniko.app.feature.television.televisionTextFieldNavigation
+import com.aniko.player.isAndroidTv
 import com.aniko.ui.component.AnixIcon
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.theme.AnixThemeTokens
@@ -59,10 +63,19 @@ import com.aniko.ui.theme.AnixThemeTokens
 @Composable
 fun AuthFlow(modifier: Modifier = Modifier) {
     var isRegister by rememberSaveable { mutableStateOf(false) }
+    var isTvQrLogin by rememberSaveable { mutableStateOf(false) }
+    val television = remember { isAndroidTv() }
     if (isRegister) {
         RegisterScreen(onBackToLogin = { isRegister = false }, modifier = modifier)
+    } else if (television && isTvQrLogin) {
+        BackHandler { isTvQrLogin = false }
+        TvQrLoginScreen(onBackToLogin = { isTvQrLogin = false }, modifier = modifier)
     } else {
-        LoginScreen(onRegisterClick = { isRegister = true }, modifier = modifier)
+        LoginScreen(
+            onRegisterClick = { isRegister = true },
+            onTvQrLoginClick = if (television) ({ isTvQrLogin = true }) else null,
+            modifier = modifier,
+        )
     }
 }
 
@@ -239,6 +252,6 @@ internal fun AuthPasswordField(
                 )
             }
         },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().televisionTextFieldNavigation(),
     )
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
@@ -53,9 +55,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -75,6 +84,7 @@ import com.aniko.model.Episode
 import com.aniko.model.VoiceType
 import com.aniko.player.EmbedVideoController
 import com.aniko.player.EmbedVideoState
+import com.aniko.player.isAndroidTv
 import com.aniko.player.playerOpensFullscreen
 import com.aniko.ui.component.AnixIcon
 import com.aniko.ui.component.EpisodeGrid
@@ -190,6 +200,9 @@ fun PlayerOverlay(
     var hoveredChrome by remember { mutableStateOf(false) }
     var pointerPressed by remember { mutableStateOf(false) }
     var controlsFocused by remember { mutableStateOf(false) }
+    val television = remember { isAndroidTv() }
+    val backgroundFocusRequester = remember { FocusRequester() }
+    val initialControlFocusRequester = remember { FocusRequester() }
     // Счётчик «пользователь что-то нажал» — перезапускает таймер авто-скрытия, не меняя
     // видимость. Именно счётчик, а не timestamp: ключ `LaunchedEffect` должен меняться на
     // каждое взаимодействие, даже если два подряд пришли в одну миллисекунду.
@@ -203,9 +216,25 @@ fun PlayerOverlay(
     // До нахождения <video> оверлей деградирует до «только назад»: старт делает большой play
     // хоста (trust-gesture), после первого старта класс `aniko-video-found` скрывает его и
     // рабочим UI становится наш (см. KDoc `EmbedVideoBridge` CHROME_HIDE_CSS).
-    val held = controlsHeldOpen || hoveredChrome || pointerPressed || controlsFocused
+    // На Desktop мышь/клавиатурный фокус удерживает chrome открытым. На TV фокус всегда
+    // находится на одной из кнопок: если учитывать его здесь, контролы никогда не скроются.
+    val held = controlsHeldOpen || hoveredChrome || pointerPressed || (controlsFocused && !television)
     val forcedVisible = !state.isPlaying || state.isBuffering || held
     val controlsShown = (controlsVisible || forcedVisible) && bridgeActive
+
+    // Скрытым кнопкам оставляем фоновый фокус. При появлении chrome сразу переводим его на
+    // центральный Play/Pause: иначе полноэкранный фон перехватывает следующие стрелки и кнопки
+    // визуально видны, но недостижимы с пульта. Пока открыт пикер, фокус принадлежит ему;
+    // после его закрытия (`controlsHeldOpen` стал false) возвращаемся на Play/Pause.
+    LaunchedEffect(controlsShown, television, bridgeActive, controlsHeldOpen) {
+        if (television && bridgeActive && !controlsHeldOpen) {
+            if (controlsShown) {
+                initialControlFocusRequester.requestFocus()
+            } else {
+                backgroundFocusRequester.requestFocus()
+            }
+        }
+    }
 
     // Авто-скрытие только во время воспроизведения: на паузе контролы обязаны оставаться —
     // иначе кнопка play исчезает ровно тогда, когда она единственная нужная на экране.
@@ -231,7 +260,30 @@ fun PlayerOverlay(
             modifier
                 .fillMaxSize()
                 .then(levelGesture.modifier)
-                .onFocusChanged { controlsFocused = it.hasFocus }
+                .onPreviewKeyEvent { event ->
+                    val revealKey =
+                        when (event.key) {
+                            Key.DirectionLeft,
+                            Key.DirectionRight,
+                            Key.DirectionUp,
+                            Key.DirectionDown,
+                            Key.DirectionCenter,
+                            Key.Enter,
+                            Key.NumPadEnter,
+                            -> true
+                            else -> false
+                        }
+                    val shouldReveal = television && bridgeActive && !controlsShown && revealKey
+                    if (shouldReveal && event.type == KeyEventType.KeyDown) {
+                        controlsVisible = true
+                        interactionTick++
+                        true
+                    } else {
+                        false
+                    }
+                }.onFocusChanged { controlsFocused = it.hasFocus }
+                .focusRequester(backgroundFocusRequester)
+                .focusable()
                 .focusGroup()
                 .playerPointerActivity(
                     onMouseActivity = {
@@ -303,6 +355,7 @@ fun PlayerOverlay(
             visible = controlsShown,
             state = state,
             controller = controller,
+            focusRequester = initialControlFocusRequester,
             onInteraction = { interactionTick++ },
             onControlsHover = { hoveredChrome = it },
             modifier = Modifier.fillMaxSize(),
@@ -485,6 +538,7 @@ private fun PlayerCenterArea(
     visible: Boolean,
     state: EmbedVideoState,
     controller: EmbedVideoController,
+    focusRequester: FocusRequester,
     onInteraction: () -> Unit,
     onControlsHover: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -500,6 +554,7 @@ private fun PlayerCenterArea(
                 isPlaying = state.isPlaying,
                 isBuffering = state.isBuffering,
                 controller = controller,
+                focusRequester = focusRequester,
                 onInteraction = onInteraction,
             )
         }
@@ -519,6 +574,7 @@ private fun PlayerCenterControls(
     isPlaying: Boolean,
     isBuffering: Boolean,
     controller: EmbedVideoController,
+    focusRequester: FocusRequester,
     onInteraction: () -> Unit,
 ) {
     val dimens = AnixThemeTokens.dimens
@@ -544,7 +600,7 @@ private fun PlayerCenterControls(
             filled = true,
             contentDescription = if (isPlaying) strings.playerPause else strings.playerPlay,
             iconSize = PLAY_BUTTON_ICON_SIZE,
-            modifier = Modifier.alpha(if (isBuffering) 0f else 1f),
+            modifier = Modifier.focusRequester(focusRequester).alpha(if (isBuffering) 0f else 1f),
             onClick = {
                 onInteraction()
                 controller.togglePlayPause()
@@ -730,13 +786,16 @@ private fun NextEpisodeButton(onClick: () -> Unit) {
     val dimens = AnixThemeTokens.dimens
     val strings = LocalStrings.current
     val shape = RoundedCornerShape(dimens.cornerPill)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         modifier =
             Modifier
                 .heightIn(min = dimens.minTouchTarget)
                 .clip(shape)
                 .background(Color.White.copy(alpha = NEXT_EPISODE_BUTTON_ALPHA), shape)
-                .clickable(onClick = onClick)
+                .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = dimens.space12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dimens.spaceXs),
@@ -805,6 +864,9 @@ internal fun AudioPickerOverlay(
     // недостижимы (жалоба «не видна вся доступная озвучка»). `heightIn(max = ...)` ограничивает
     // саму панель, `LazyColumn` внутри даёт скролл для того, что не поместилось.
     val maxSheetHeight = LocalWindowInfo.current.containerDpSize.height * AUDIO_PICKER_MAX_HEIGHT_FRACTION
+    val television = remember { isAndroidTv() }
+    val initialFocusRequester = remember { FocusRequester() }
+    val initialVoiceTypeId = sorted.firstOrNull()?.id
 
     Box(
         modifier =
@@ -847,10 +909,20 @@ internal fun AudioPickerOverlay(
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(dimens.spaceXs)) {
                     items(sorted, key = VoiceType::id) { type ->
+                        val initiallyFocused = television && type.id == initialVoiceTypeId
+                        if (initiallyFocused) {
+                            LaunchedEffect(initialFocusRequester) { initialFocusRequester.requestFocus() }
+                        }
                         VoiceTypeRow(
                             voiceType = type,
                             selected = type.id == currentVoiceType?.id,
                             onClick = { onSelect(type.id) },
+                            modifier =
+                                if (initiallyFocused) {
+                                    Modifier.focusRequester(initialFocusRequester)
+                                } else {
+                                    Modifier
+                                },
                             // Пикер плеера — единственное место, где выбранная строка озвучки
                             // подсвечивается акцентным тинтом альфа 0.14 (Track A, `showDubPicker`)
                             // — заметно светлее, чем 0.22 у фильтр-чипов `ChipRow`/`FilterChip` в
@@ -944,6 +1016,8 @@ internal fun EpisodesSheetOverlay(
     val strings = LocalStrings.current
     // Тот же лимит высоты, что у аудио-пикера: панель не выше 60% экрана, содержимое скроллится.
     val maxSheetHeight = LocalWindowInfo.current.containerDpSize.height * AUDIO_PICKER_MAX_HEIGHT_FRACTION
+    val television = remember { isAndroidTv() }
+    val initialFocusRequester = remember { FocusRequester() }
 
     Box(
         modifier =
@@ -987,6 +1061,7 @@ internal fun EpisodesSheetOverlay(
                     episodes = episodes,
                     currentPosition = currentPosition,
                     onEpisodeClick = { episode -> onSelect(episode.position) },
+                    initialFocusRequester = initialFocusRequester.takeIf { television },
                 )
             }
         }
@@ -1016,9 +1091,12 @@ private fun OverlayIconButton(
 ) {
     val dimens = AnixThemeTokens.dimens
     val buttonDescription = contentDescription
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     IconButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interaction,
         // Тач-таргет не меньше рекомендованного минимума даже у мелких иконок — оверлей
         // нажимают вслепую, глядя на видео, а не на кнопку. Подпись — `semantics` на кнопке, а не
         // contentDescription на Icon (Фаза 11, T9, подтверждено на устройстве): IconButton не
@@ -1027,7 +1105,11 @@ private fun OverlayIconButton(
         modifier =
             modifier
                 .size(maxOf(dimens.minTouchTarget, iconSize + dimens.spaceM))
-                .semantics { this.contentDescription = buttonDescription },
+                .border(
+                    width = 2.dp,
+                    color = if (focused) OVERLAY_CONTENT_COLOR else Color.Transparent,
+                    shape = CircleShape,
+                ).semantics { this.contentDescription = buttonDescription },
     ) {
         AnixIcon(
             name = iconName,

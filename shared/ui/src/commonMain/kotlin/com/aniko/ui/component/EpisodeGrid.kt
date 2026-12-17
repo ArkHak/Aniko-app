@@ -12,9 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,11 +36,13 @@ import com.aniko.ui.theme.AnixThemeTokens
  * релиза (десятки, изредка сотни у долгих тайтлов) это не узкое место. `FlowRow` в
  * `compose.foundation` этой версии (Compose Multiplatform 1.11.1) — стабильный публичный API,
  * `ExperimentalLayoutApi` не требуется (проверено компиляцией).
+ *
+ * [initialFocusRequester] — опциональный входной фокус для D-pad: запрашивается у текущей серии
+ * ([currentPosition]), а если её нет — у первой. По умолчанию сетка не управляет фокусом.
  */
 @Suppress("LongParameterList") // Публичная сигнатура зафиксирована брифом P6.T8: episodes/
-// onEpisodeClick обязательны, currentPosition/isFiller/cellMinSize/onEpisodeLongClick —
-// опциональные точки расширения с дефолтами (текущая серия/маркер филлера/размер ячейки/
-// долгое нажатие, добавлено аддитивно в Фазе 7 для контекстного меню серии).
+// onEpisodeClick обязательны, currentPosition/isFiller/cellMinSize/onEpisodeLongClick/
+// initialFocusRequester — опциональные точки расширения с дефолтами.
 @Composable
 fun EpisodeGrid(
     episodes: List<Episode>,
@@ -47,8 +52,12 @@ fun EpisodeGrid(
     isFiller: (Episode) -> Boolean = { false },
     cellMinSize: Dp = AnixThemeTokens.dimens.episodeCellMinSize,
     onEpisodeLongClick: ((Episode) -> Unit)? = null,
+    initialFocusRequester: FocusRequester? = null,
 ) {
     val dimens = AnixThemeTokens.dimens
+    val initialFocusPosition =
+        currentPosition?.takeIf { position -> episodes.any { it.position == position } }
+            ?: episodes.firstOrNull()?.position
 
     FlowRow(
         modifier = modifier,
@@ -56,8 +65,16 @@ fun EpisodeGrid(
         verticalArrangement = Arrangement.spacedBy(dimens.spaceS),
     ) {
         episodes.forEach { episode ->
+            val focusModifier =
+                initialFocusRequester
+                    ?.takeIf { episode.position == initialFocusPosition }
+                    ?.let { requester ->
+                        LaunchedEffect(requester) { requester.requestFocus() }
+                        Modifier.focusRequester(requester)
+                    } ?: Modifier
             EpisodeCell(
                 episode = episode,
+                modifier = focusModifier,
                 isCurrent = currentPosition == episode.position,
                 isFiller = isFiller(episode),
                 cellMinSize = cellMinSize,
@@ -84,6 +101,7 @@ private val EPISODE_NAME_NUMBER_REGEX = Regex("""\d+""")
 @Composable
 private fun EpisodeCell(
     episode: Episode,
+    modifier: Modifier,
     isCurrent: Boolean,
     isFiller: Boolean,
     cellMinSize: Dp,
@@ -131,7 +149,7 @@ private fun EpisodeCell(
 
     Box(
         modifier =
-            Modifier
+            modifier
                 .defaultMinSize(minWidth = cellMinSize, minHeight = cellMinSize)
                 .clip(shape)
                 .background(containerColor.copy(alpha = containerColor.alpha * alpha), shape)

@@ -8,8 +8,9 @@ package com.aniko.player
  *   приложения (`PlayerScreen` — `videoHeight = screenHeight`; отдельные окна видео/оверлея
  *   VLCJ-архитектуры синхронизируются по bounds автоматически). В компактном режиме на десктопе
  *   кнопки озвучки/скорости/качества и навигации по сериям не видны без лишнего клика.
- * - Android/iOS: `false` — телефон открывает плеер в компактном chrome (P13-дизайн), полноэкранный
- *   режим там включается кнопкой/жестом и ведёт себя иммерсивно (см. [HideSystemBarsEffect],
+ * - Android phone/iOS: `false` — компактный chrome (P13-дизайн), полноэкранный режим включается
+ *   кнопкой/жестом и ведёт себя иммерсивно (см. [HideSystemBarsEffect],
  *   [LockLandscapeOrientationEffect]).
+ * - Android TV: `true` — компактного сенсорного режима нет, управление вызывается с пульта.
  */
 expect fun playerOpensFullscreen(): Boolean

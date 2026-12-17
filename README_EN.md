@@ -5,14 +5,14 @@
 # Aniko
 
 **An unofficial multiplatform client for [Anixart](https://anixart.tv)**<br/>
-for iPhone, Android and Mac — one Kotlin Multiplatform codebase
+for iPhone, Android, Android TV and Mac — one Kotlin Multiplatform codebase
 
 <br/>
 
 [![Release](https://img.shields.io/badge/release-v0.4.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.4.0)
 [![Installs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-en.json&style=for-the-badge)](#-downloads)
 [![License](https://img.shields.io/badge/license-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
-[![Platforms](https://img.shields.io/badge/iOS%20·%20Android%20·%20macOS-0A0C12?style=for-the-badge)](#-download)
+[![Platforms](https://img.shields.io/badge/iOS%20·%20Android%20·%20Android%20TV%20·%20macOS-0A0C12?style=for-the-badge)](#-download)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/ArkHak/Aniko-app/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/ArkHak/Aniko-app/actions/workflows/ci.yml)
 [![Telegram](https://img.shields.io/badge/Telegram-aniko__portal-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/aniko_portal)
@@ -112,7 +112,7 @@ Ready-made builds are on the [**Releases**](https://github.com/ArkHak/Aniko-app/
 
 ### 🎨 Interface
 - iOS HIG-inspired design with a Liquid Glass material
-- Adaptive layouts: phone · tablet · desktop
+- Adaptive layouts: phone · tablet · Android TV · desktop
 - Content-shaped loading skeletons, a native window on macOS
 - Light and dark themes, RU / EN
 - `aniko://release/…` links to open a title or an episode — shared links carry
@@ -126,6 +126,12 @@ Ready-made builds are on the [**Releases**](https://github.com/ArkHak/Aniko-app/
 **Account and data.** Sign-in and sync go through your official Anixart account: your lists, history
 and progress match what you see in the original app. Your session token stays on the
 device (Keychain on iOS/macOS, encrypted storage on Android).
+
+**Android TV / Google TV.** One Android APK automatically opens a dedicated 10-foot interface on TV:
+Home with rails, Catalog, title details, a player, and remote navigation. Sign in with a username and
+password or confirm a QR login from an Android phone. The Glint launcher shows continue watching,
+history, favorites, and new episodes. The full TV interface is being prepared for a release after
+v0.6.0 — [installation, usage, and source-build guide](docs/ANDROID_TV_EN.md).
 
 **Not there yet.** Instant push notifications (new episodes arrive through periodic polling),
 an achievements catalog (only badges you have already earned are shown), and quality / subtitle / audio-track selection where the video opens inside a
@@ -235,7 +241,9 @@ a locally built app is not quarantined.
 
 Aniko opens a sign-in screen. Enter your Anixart login and password, or tap "Registration" —
 account creation (with an emailed confirmation code) is built into the app. The app does not work
-without signing in: the catalog and profile are tied to the account.
+without signing in: the catalog and profile are tied to the account. With the new TV interface, you
+can instead choose **“Sign in with QR code”** and confirm on an Android phone —
+[see the guide](docs/ANDROID_TV_EN.md#qr-sign-in-on-tv).
 
 ### 🔄 Updates
 
@@ -311,7 +319,7 @@ The official place for Aniko support is Telegram: **[t.me/aniko_portal](https://
 
 ## 📚 For developers
 
-The source code is open. Building from source, architecture and tests are described in [`docs/DEVELOPMENT_EN.md`](docs/DEVELOPMENT_EN.md); the Anixart API description is in [`docs/api/ANIXART_API.md`](docs/api/ANIXART_API.md) (in Russian).
+The source code is open. Building from source, architecture and tests are described in [`docs/DEVELOPMENT_EN.md`](docs/DEVELOPMENT_EN.md), the TV version in [`docs/ANDROID_TV_EN.md`](docs/ANDROID_TV_EN.md), and the Anixart API description in [`docs/api/ANIXART_API.md`](docs/api/ANIXART_API.md) (in Russian).
 
 ## 📜 Legal
 

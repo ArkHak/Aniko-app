@@ -207,7 +207,7 @@ fun FavoriteIndicatorBadge(modifier: Modifier = Modifier) {
 }
 
 /** Форматирует оценку с ровно одним знаком после запятой без JVM-only `String.format`. */
-private fun formatGrade(grade: Double): String {
+fun formatGrade(grade: Double): String {
     val scaled = (grade * DECIMAL_SCALE).roundToInt()
     val whole = scaled / DECIMAL_SCALE
     val fraction = abs(scaled % DECIMAL_SCALE)

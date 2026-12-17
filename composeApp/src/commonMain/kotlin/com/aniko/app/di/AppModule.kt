@@ -10,6 +10,8 @@ import com.aniko.app.feature.gallery.TokenGalleryViewModel
 import com.aniko.app.feature.home.HomeViewModel
 import com.aniko.app.feature.library.LibraryViewModel
 import com.aniko.app.feature.notifications.NotificationsViewModel
+import com.aniko.app.feature.pairing.PhoneTvPairingViewModel
+import com.aniko.app.feature.pairing.TvQrLoginViewModel
 import com.aniko.app.feature.player.PlayerViewModel
 import com.aniko.app.feature.profile.ProfileViewModel
 import com.aniko.app.feature.release.ReleaseDetailsViewModel
@@ -80,6 +82,8 @@ val appModule =
         }
         viewModelOf(::HomeViewModel)
         viewModelOf(::LoginViewModel)
+        viewModelOf(::TvQrLoginViewModel)
+        viewModelOf(::PhoneTvPairingViewModel)
         viewModelOf(::RegisterViewModel)
         viewModelOf(::SettingsViewModel)
         // Найдено на устройстве (Фаза 11, T9): регистрация в Koin отсутствовала — экран

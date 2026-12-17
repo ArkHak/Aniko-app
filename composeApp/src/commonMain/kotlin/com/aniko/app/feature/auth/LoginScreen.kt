@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aniko.app.feature.television.televisionTextFieldNavigation
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.Strings
 import com.aniko.ui.testing.AnixTestTags
@@ -35,12 +36,13 @@ import org.koin.compose.viewmodel.koinViewModel
 fun LoginScreen(
     onRegisterClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onTvQrLoginClick: (() -> Unit)? = null,
     viewModel: LoginViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     AuthScaffold(modifier = modifier.testTag(AnixTestTags.LOGIN_SCREEN_ROOT)) {
-        LoginForm(state, viewModel, onRegisterClick)
+        LoginForm(state, viewModel, onRegisterClick, onTvQrLoginClick)
     }
 }
 
@@ -49,6 +51,7 @@ private fun ColumnScope.LoginForm(
     state: LoginUiState,
     viewModel: LoginViewModel,
     onRegisterClick: () -> Unit,
+    onTvQrLoginClick: (() -> Unit)?,
 ) {
     val strings = LocalStrings.current
     val dimens = AnixThemeTokens.dimens
@@ -71,7 +74,7 @@ private fun ColumnScope.LoginForm(
                 keyboardType = KeyboardType.Text,
                 capitalization = KeyboardCapitalization.None,
             ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().televisionTextFieldNavigation(),
     )
 
     AuthPasswordField(
@@ -87,6 +90,16 @@ private fun ColumnScope.LoginForm(
         isLoading = state.isLoading,
         enabled = state.login.isNotBlank() && state.password.isNotBlank(),
     )
+
+    if (onTvQrLoginClick != null) {
+        TextButton(
+            onClick = onTvQrLoginClick,
+            enabled = !state.isLoading,
+            modifier = Modifier.heightIn(min = dimens.minTouchTarget),
+        ) {
+            Text(strings.loginTvQrAction)
+        }
+    }
 
     TextButton(
         onClick = onRegisterClick,

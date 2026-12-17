@@ -10,14 +10,30 @@
     <!-- Обновление из приложения: без него `PackageManager.canRequestPackageInstalls()` всегда false и
          экран «Установка неизвестных приложений» для Aniko недоступен (см. `AndroidAppUpdateInstaller`). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Только экран «Настройки → Войти на TV» на Android-телефоне. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <queries>
         <package android:name="tv.glint.home" />
     </queries>
 
+    <!-- Один адаптивный APK: TV-лаунчер доступен на Android TV/Google TV, но не становится
+         обязательным требованием для телефонов. Touchscreen тоже необязателен для TV-приставок. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <!-- Один APK остаётся совместимым с TV без камеры и телефонами без задней камеры. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:name=".AnixApplication"
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -51,6 +67,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
             <!-- Deep links (P10.T7): custom scheme `aniko://release/...`, см. `DeepLink.kt`
@@ -87,6 +104,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -99,6 +117,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -111,6 +130,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
     </application>

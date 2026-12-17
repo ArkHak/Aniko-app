@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.aniko.app.feature.auth.AuthFlow
+import com.aniko.app.feature.television.TelevisionScaffold
 import com.aniko.app.feature.update.UpdateHost
 import com.aniko.app.navigation.AnixDestination
 import com.aniko.app.navigation.AnixSection
@@ -64,6 +65,7 @@ import com.aniko.data.session.SessionState
 import com.aniko.data.sync.SyncCoordinator
 import com.aniko.data.theme.ThemeStore
 import com.aniko.network.IMAGE_HTTP_CLIENT_QUALIFIER
+import com.aniko.player.isAndroidTv
 import com.aniko.ui.adaptive.AdaptiveNavItem
 import com.aniko.ui.adaptive.AdaptiveScaffold
 import com.aniko.ui.adaptive.AnixWindowSize
@@ -101,6 +103,9 @@ fun App(onBackHandlerReady: (() -> Boolean) -> Unit = {}) {
     val themeStore = koinInject<ThemeStore>()
     val syncCoordinator = koinInject<SyncCoordinator>()
     val platformContext = LocalPlatformContext.current
+    // TV — отдельный форм-фактор, а не просто Expanded-окно: читаем системный UI mode один раз.
+    // Тёмная тема обязательна для 10-foot UI и не зависит от телефонной настройки пользователя.
+    val television = remember { isAndroidTv() }
 
     // Coil ходит за картинками отдельным «голым» клиентом: без ?token=, без валидатора
     // сессии (картинка 403 ≠ разлогин), без логгера и с короткими таймаутами.
@@ -144,7 +149,7 @@ fun App(onBackHandlerReady: (() -> Boolean) -> Unit = {}) {
     // (все ниже по дереву) видели одно и то же значение без повторного вычисления.
     val windowSize = rememberAnixWindowSize()
 
-    AppTheme(darkTheme = themeMode == "dark") {
+    AppTheme(darkTheme = television || themeMode == "dark") {
         ProvideAppStrings(languageTag = languageTag) {
             CompositionLocalProvider(LocalAnixWindowSize provides windowSize) {
                 // Баннер офлайна (P10.T3) — над гейтом сессии, а не внутри него: он должен быть
@@ -264,6 +269,7 @@ private fun AnixSection.toNavItem(strings: Strings): AdaptiveNavItem =
  * единственная точка входа для экранов, чтобы попасть на карточку релиза/комментарии/плеер, не
  * зная, идёт ли переход через маршрут или через панель (см. KDoc `TitleNavigator`).
  */
+@Suppress("LongMethod") // Две явные ветки хрома: существующий adaptive и самостоятельный Android TV.
 @Composable
 private fun AnixAppScaffold(
     localeStore: LocaleStore,
@@ -272,6 +278,7 @@ private fun AnixAppScaffold(
 ) {
     val navController = rememberNavController()
     val paneStacks = rememberDetailPaneStacks()
+    val television = remember { isAndroidTv() }
     // Вкладка, чей ящик деталей активен сейчас (2026-10-13, стеки per-tab — см.
     // `DetailPaneStacks`): обновляется ниже по текущему back stack entry; на маршрутах без
     // собственного ящика (Settings/Player/…) остаётся последняя известная вкладка.
@@ -283,7 +290,7 @@ private fun AnixAppScaffold(
     // самих экранов по-прежнему решаются `AnixWindowSize` напрямую (`isTwoPane` там остаётся
     // true на Medium — колонки Schedule/грид Library и т.п.); этот флаг касается только
     // развилки маршрут-vs-панель внутри `AdaptiveTitleNavigator`.
-    val panesEnabled = LocalAnixWindowSize.current == AnixWindowSize.Expanded
+    val panesEnabled = !television && LocalAnixWindowSize.current == AnixWindowSize.Expanded
     val titleNavigator =
         rememberTitleNavigator(
             navController,
@@ -323,33 +330,51 @@ private fun AnixAppScaffold(
     val unreadNotificationsCount = rememberUnreadNotificationsCount(backStackEntry)
 
     CompositionLocalProvider(LocalTitleNavigator provides titleNavigator) {
-        AdaptiveScaffold(
-            items = navItems,
-            selectedItemId = selectedSection?.name,
-            // Навигационный хром (bottom bar / rail / sidebar) — только на корневых вкладках
-            // секций. Второстепенные маршруты (настройки, уведомления, детали тайтла, плеер и
-            // т.п.) рисуются "поверх" каркаса без хрома, см. KDoc
-            // `AdaptiveScaffold.showNavigationChrome`.
-            showNavigationChrome = selectedSection != null,
-            onItemClick = { item ->
-                navController.navigateToTabRoot(AnixSection.valueOf(item.id).destination)
-            },
-            sidebarFooter = {
-                SidebarChromeActions(
-                    unreadNotificationsCount = unreadNotificationsCount,
-                    onNotificationsClick = { navController.navigate(AnixDestination.Notifications) },
-                    onSettingsClick = { navController.navigate(AnixDestination.Settings) },
+        if (television) {
+            TelevisionScaffold(
+                items = navItems,
+                selectedItemId = selectedSection?.name,
+                showNavigation = selectedSection != null,
+                onItemClick = { item ->
+                    navController.navigateToTabRoot(AnixSection.valueOf(item.id).destination)
+                },
+                onSettingsClick = { navController.navigate(AnixDestination.Settings) },
+            ) {
+                AnixAppScaffoldContent(
+                    innerPadding = PaddingValues(),
+                    navController = navController,
+                    paneStacks = paneStacks,
+                    titleNavigator = titleNavigator,
+                    localeStore = localeStore,
+                    themeStore = themeStore,
                 )
-            },
-        ) { innerPadding ->
-            AnixAppScaffoldContent(
-                innerPadding = innerPadding,
-                navController = navController,
-                paneStacks = paneStacks,
-                titleNavigator = titleNavigator,
-                localeStore = localeStore,
-                themeStore = themeStore,
-            )
+            }
+        } else {
+            AdaptiveScaffold(
+                items = navItems,
+                selectedItemId = selectedSection?.name,
+                // Навигационный хром — только на корневых вкладках секций.
+                showNavigationChrome = selectedSection != null,
+                onItemClick = { item ->
+                    navController.navigateToTabRoot(AnixSection.valueOf(item.id).destination)
+                },
+                sidebarFooter = {
+                    SidebarChromeActions(
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onNotificationsClick = { navController.navigate(AnixDestination.Notifications) },
+                        onSettingsClick = { navController.navigate(AnixDestination.Settings) },
+                    )
+                },
+            ) { innerPadding ->
+                AnixAppScaffoldContent(
+                    innerPadding = innerPadding,
+                    navController = navController,
+                    paneStacks = paneStacks,
+                    titleNavigator = titleNavigator,
+                    localeStore = localeStore,
+                    themeStore = themeStore,
+                )
+            }
         }
     }
 }

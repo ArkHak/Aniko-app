@@ -1,6 +1,7 @@
 package com.aniko.player
 
 import android.annotation.SuppressLint
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
@@ -49,7 +50,17 @@ actual fun EmbedPlayerView(
     val headers = referer?.let { mapOf("Referer" to it) } ?: emptyMap()
     AndroidView(
         factory = { context ->
-            WebView(context).apply {
+            object : WebView(context) {
+                override fun onKeyDown(
+                    keyCode: Int,
+                    event: KeyEvent,
+                ): Boolean {
+                    // На TV Back принадлежит навигации Aniko, а не внутренней истории рекламных
+                    // редиректов WebView. Возврат false пропускает событие в Activity/BackHandler.
+                    if (isAndroidTv() && keyCode == KeyEvent.KEYCODE_BACK) return false
+                    return super.onKeyDown(keyCode, event)
+                }
+            }.apply {
                 layoutParams =
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -58,6 +69,9 @@ actual fun EmbedPlayerView(
                 // Чёрный, а не белый фон по умолчанию: до загрузки страницы хоста белый прямоугольник
                 // мелькал в чёрном плеере при каждом старте серии.
                 setBackgroundColor(android.graphics.Color.BLACK)
+                // До активации JS-моста Android TV управляет собственным big-play хоста.
+                isFocusable = true
+                isFocusableInTouchMode = true
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
@@ -82,6 +96,17 @@ actual fun EmbedPlayerView(
                             view: WebView,
                             request: android.webkit.WebResourceRequest,
                         ): Boolean = !isSafeEmbedUrl(request.url.toString())
+
+                        override fun onPageFinished(
+                            view: WebView?,
+                            url: String?,
+                        ) {
+                            super.onPageFinished(view, url)
+                            // При смене серии ранний post из AndroidView.update ещё может проиграть
+                            // гонку закрытию Compose-пикера. После загрузки документа фокус нужен
+                            // именно WebView: иначе пульт не нажимает big-play рекламного хоста.
+                            if (isAndroidTv()) view?.let { webView -> webView.post { webView.requestFocus() } }
+                        }
 
                         // Главный фрейм embed-страницы не загрузился (403 Sibnet вне РФ, 404, 5xx) —
                         // вместо сырой страницы ошибки хоста экран покажет своё сообщение.
@@ -109,11 +134,13 @@ actual fun EmbedPlayerView(
                     }
                 controller?.attach(this)
                 loadEmbed(url, referer, headers)
+                if (isAndroidTv()) post { requestFocus() }
             }
         },
         update = { webView ->
             if (webView.tag != url && isSafeEmbedUrl(url)) {
                 webView.loadEmbed(url, referer, headers)
+                if (isAndroidTv()) webView.post { webView.requestFocus() }
             }
         },
         onRelease = { webView ->

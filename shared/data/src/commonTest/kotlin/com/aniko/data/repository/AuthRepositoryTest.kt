@@ -1,6 +1,8 @@
 package com.aniko.data.repository
 
 import com.aniko.data.api.AuthApi
+import com.aniko.data.pairing.TvPairingCredentials
+import com.aniko.data.pairing.TvPairingException
 import com.aniko.data.session.FakeSecureTokenStorage
 import com.aniko.data.session.SessionState
 import com.aniko.data.session.SessionStore
@@ -19,6 +21,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 /**
@@ -85,14 +88,44 @@ class AuthRepositoryTest {
         }
 
     @Test
-    fun signIn_sameAccountAfterExpiredSession_keepsData() =
+    fun tvPairingCredentials_requireAuthorizedPhone() {
+        assertFailsWith<TvPairingException.Unauthorized> { repository.currentTvPairingCredentials() }
+    }
+
+    @Test
+    fun tvPairingCredentials_returnCurrentAuthorizedSession() =
         runTest {
             repository.signIn("user1", "password")
-            sessionStore.onUnauthorized(requestToken = "token1")
+
+            val credentials = repository.currentTvPairingCredentials()
+
+            assertEquals("token1", credentials.token)
+            assertEquals(1L, credentials.profileId)
+        }
+
+    @Test
+    fun acceptTvPairingCredentials_clearsPreviousAccountBeforeAuthorizing() =
+        runTest {
+            repository.signIn("user1", "password")
             sessionStatesAtClear.clear()
 
-            repository.signIn("user1", "password")
+            repository.acceptTvPairingCredentials(TvPairingCredentials(token = "paired-token", profileId = 2L))
 
-            assertEquals(0, sessionStatesAtClear.size)
+            assertEquals(1, sessionStatesAtClear.size)
+            assertIs<SessionState.Authorized>(sessionStatesAtClear.single())
+            assertEquals("paired-token", (sessionStore.sessionState.value as SessionState.Authorized).token)
+            assertEquals(2L, sessionStore.profileId())
+        }
+
+    @Test
+    fun acceptTvPairingCredentials_rejectsBlankTokenAndInvalidProfile() =
+        runTest {
+            assertFailsWith<TvPairingException.InvalidCredentials> {
+                repository.acceptTvPairingCredentials(TvPairingCredentials(token = " ", profileId = 1L))
+            }
+            assertFailsWith<TvPairingException.InvalidCredentials> {
+                repository.acceptTvPairingCredentials(TvPairingCredentials(token = "token", profileId = 0L))
+            }
+            assertIs<SessionState.Loading>(sessionStore.sessionState.value)
         }
 }

@@ -3,7 +3,7 @@
 This page is for those who want to build Aniko from source or understand how the project is put together.
 If you just want to use the app, you need the [README](../README_EN.md).
 
-Coding rules (git flow, conventions, checks) are in [`AGENTS.md`](../AGENTS.md). The description of the Anixart API in use is in [`docs/api/ANIXART_API.md`](api/ANIXART_API.md) (in Russian).
+Coding rules (git flow, conventions, checks) are in [`AGENTS.md`](../AGENTS.md). The description of the Anixart API in use is in [`docs/api/ANIXART_API.md`](api/ANIXART_API.md) (in Russian). TV architecture and usage are covered in [`ANDROID_TV_EN.md`](ANDROID_TV_EN.md).
 
 ## Build from source
 
@@ -11,7 +11,7 @@ Requirements: **JDK 17+**, Android SDK (for Android), **Xcode** (for iOS, macOS 
 Gradle is fetched automatically (`./gradlew`).
 
 ```bash
-# Android — debug APK
+# Android and Android TV — one debug APK
 ./gradlew :composeApp:assembleDebug
 #   → composeApp/build/outputs/apk/debug/composeApp-debug.apk
 
@@ -76,7 +76,7 @@ The Desktop version can also be started directly: `./gradlew :composeApp:run` (t
 ```mermaid
 graph LR
     subgraph Platforms
-        A[composeApp<br/>Android · iOS · Desktop]
+        A[composeApp<br/>Android · Android TV · iOS · Desktop]
         X[iosApp<br/>Xcode wrapper]
     end
     A --> D[shared:data]
@@ -110,6 +110,17 @@ vlcj 4.11 (Desktop). Screen architecture is MVI (`BaseViewModel<State, Intent, E
 
 The full description of the Anixart API in use (endpoints, models, authentication) is in
 [`docs/api/ANIXART_API.md`](api/ANIXART_API.md) (in Russian).
+
+## Android TV and Google TV
+
+TV is a separate form factor within the same `composeApp`, not another module or APK. The system
+`UI_MODE_TYPE_TELEVISION` selects the 10-foot screens in `feature/television`, which reuse the existing
+MVI view models, repositories, and player. The manifest declares `LEANBACK_LAUNCHER` and a TV banner
+without making Leanback or touchscreen mandatory for the whole Android app.
+
+QR sign-in uses direct local TCP and AES-GCM; Glint integration uses a read-only `ContentProvider`.
+See [`ANDROID_TV_EN.md`](ANDROID_TV_EN.md) for contracts, remote controls, and limitations. After TV UI
+changes, run the app on an Android TV AVD or a physical device instead of relying on compilation alone.
 
 ## In-app updates
 
@@ -165,8 +176,9 @@ change, update the script. The number is approximate; the error sources are list
 ## Tests & quality
 
 ```bash
-./gradlew ktlintCheck detektMetadataCommonMain detektDesktopMain   # linters
-./gradlew :composeApp:desktopTest :shared:data:desktopTest         # tests
+./gradlew ktlintCheck detektMetadataCommonMain detektAndroidDebug detektDesktopMain  # linters
+./gradlew :composeApp:desktopTest :shared:data:desktopTest                         # shared tests
+./gradlew :composeApp:testDebugUnitTest --tests 'com.aniko.app.feature.pairing.*' # TV pairing, socket and crypto
 ```
 
 The repository has contract tests against real API response samples, Desktop UI smoke tests,

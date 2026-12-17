@@ -1,6 +1,12 @@
 package com.aniko.app.di
 
 import android.content.Context
+import com.aniko.app.feature.pairing.AndroidTvPairingClient
+import com.aniko.app.feature.pairing.AndroidTvPairingQrGenerator
+import com.aniko.app.feature.pairing.AndroidTvPairingServer
+import com.aniko.app.feature.pairing.TvPairingClient
+import com.aniko.app.feature.pairing.TvPairingQrGenerator
+import com.aniko.app.feature.pairing.TvPairingServer
 import com.aniko.app.update.AndroidAppUpdateInstaller
 import com.aniko.data.locale.LocaleStore
 import com.aniko.data.notification.AndroidLocalNotificationPresenter
@@ -54,4 +60,9 @@ actual fun platformModule(): Module =
         single<AppUpdateInstaller> {
             AndroidAppUpdateInstaller(context = androidContext(), ioDispatcher = get(named("io")))
         }
+        single<TvPairingServer> {
+            AndroidTvPairingServer(authRepository = get(), ioDispatcher = get(named("io")), clock = get())
+        }
+        single<TvPairingClient> { AndroidTvPairingClient(ioDispatcher = get(named("io"))) }
+        single<TvPairingQrGenerator> { AndroidTvPairingQrGenerator() }
     }

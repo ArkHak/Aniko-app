@@ -39,6 +39,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.app.buildinfo.BuildInfo
 import com.aniko.app.di.AppIconHelper
+import com.aniko.app.feature.pairing.isPhoneTvPairingSupported
 import com.aniko.app.feature.update.UpdateSettingsItem
 import com.aniko.data.playerpreferences.PlayerPreferencesStore
 import com.aniko.data.theme.AppIconStore
@@ -105,6 +106,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNotificationsClick: () -> Unit = {},
+    onTvPairingClick: () -> Unit = {},
     languageTag: String? = null,
     onLanguageTagChange: (String?) -> Unit = {},
     themeMode: String? = null,
@@ -158,6 +160,23 @@ fun SettingsScreen(
                                     },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
+                        if (isPhoneTvPairingSupported()) {
+                            ListItem(
+                                headlineContent = { Text(strings.settingsTvPairing) },
+                                supportingContent = {
+                                    Text(
+                                        text = strings.settingsTvPairingHint,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                modifier =
+                                    Modifier.clickable(onClick = onTvPairingClick).clearAndSetSemantics {
+                                        contentDescription = strings.settingsTvPairing
+                                    },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            )
+                        }
                         // Возвращено сюда по запросу пользователя (2026-09-11) — было перенесено на
                         // ProfileScreen в P13.T2, теперь снова стоит рядом с языком, на прежнем месте
                         // (см. KDoc SettingsScreen).

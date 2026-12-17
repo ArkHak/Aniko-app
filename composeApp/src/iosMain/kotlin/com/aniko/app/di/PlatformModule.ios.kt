@@ -1,5 +1,11 @@
 package com.aniko.app.di
 
+import com.aniko.app.feature.pairing.TvPairingClient
+import com.aniko.app.feature.pairing.TvPairingQrGenerator
+import com.aniko.app.feature.pairing.TvPairingServer
+import com.aniko.app.feature.pairing.UnsupportedTvPairingClient
+import com.aniko.app.feature.pairing.UnsupportedTvPairingQrGenerator
+import com.aniko.app.feature.pairing.UnsupportedTvPairingServer
 import com.aniko.data.di.APP_SCOPE
 import com.aniko.data.notification.IosLocalNotificationPresenter
 import com.aniko.data.notification.LocalNotificationPresenter
@@ -45,4 +51,7 @@ actual fun platformModule(): Module =
         // iOS ничего не скачивает и не ставит сам (только открывает страницу релиза).
         single<ReleaseChecksumsVerifier> { ReleaseChecksumsVerifier.NotRequired }
         single<AppUpdateInstaller> { OpenPageOnlyInstaller(UpdatePlatform.Ios, NSTemporaryDirectory().toPath()) }
+        single<TvPairingServer> { UnsupportedTvPairingServer() }
+        single<TvPairingClient> { UnsupportedTvPairingClient() }
+        single<TvPairingQrGenerator> { UnsupportedTvPairingQrGenerator() }
     }

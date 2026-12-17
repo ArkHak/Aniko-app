@@ -117,6 +117,11 @@ kotlin {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
+            implementation(libs.mlkit.barcode.scanning)
+            implementation(libs.zxing.core)
         }
 
         getByName("desktopMain").dependencies {
@@ -131,6 +136,11 @@ kotlin {
         // без этой зависимости там `Unresolved reference 'runTest'`.
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
+        }
+
+        getByName("androidUnitTest").dependencies {
+            implementation(libs.ktor.client.mock)
+            implementation(libs.multiplatform.settings.test)
         }
 
         // F2/F3 (Фаза 11): смоук-harness — см. KDoc `composeApp/src/desktopTest/.../smoke/`.

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aniko.app.feature.television.televisionTextFieldNavigation
 import com.aniko.ui.i18n.LocalStrings
 import com.aniko.ui.i18n.Strings
 import com.aniko.ui.testing.AnixTestTags
@@ -92,7 +93,7 @@ private fun ColumnScope.RegisterForm(
         singleLine = true,
         enabled = !state.isLoading,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().televisionTextFieldNavigation(),
     )
 
     OutlinedTextField(
@@ -106,7 +107,7 @@ private fun ColumnScope.RegisterForm(
                 keyboardType = KeyboardType.Email,
                 capitalization = KeyboardCapitalization.None,
             ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().televisionTextFieldNavigation(),
     )
 
     AuthPasswordField(
@@ -170,7 +171,7 @@ private fun ColumnScope.RegisterCode(
         singleLine = true,
         enabled = !state.isLoading,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().televisionTextFieldNavigation(),
     )
 
     AuthPrimaryButton(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aniko.player.isAndroidTv
 import com.aniko.ui.component.AnixIcon
 import com.aniko.ui.theme.AnixThemeTokens
 
@@ -44,11 +50,12 @@ private fun QualityOptionRow(
     option: String,
     selected: Boolean,
     onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val dimens = AnixThemeTokens.dimens
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .clickable { onSelect(option) }
                 .padding(vertical = dimens.spaceM, horizontal = dimens.spaceS),
@@ -87,6 +94,12 @@ internal fun OptionSheetOverlay(
 ) {
     val dimens = AnixThemeTokens.dimens
     val colors = AnixThemeTokens.colors
+    val television = remember { isAndroidTv() }
+    val initialFocusRequester = remember { FocusRequester() }
+    val initialOption = current?.takeIf(options::contains) ?: options.firstOrNull()
+    LaunchedEffect(television, initialOption) {
+        if (television && initialOption != null) initialFocusRequester.requestFocus()
+    }
     Box(
         modifier =
             Modifier
@@ -107,21 +120,7 @@ internal fun OptionSheetOverlay(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(dimens.spaceM)) {
-                    // iOS-like редизайн (2026-09-11, полный HIG-паттерн): grab handle — короткая
-                    // горизонтальная полоска по центру над заголовком, подлинный iOS-маркер
-                    // перетаскиваемой шторки (сам жест перетаскивания не реализован — вне
-                    // объёма этой задачи, см. журнал плана).
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(bottom = dimens.spaceS)
-                                .size(width = SHEET_GRAB_HANDLE_WIDTH, height = SHEET_GRAB_HANDLE_HEIGHT)
-                                .background(
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SHEET_GRAB_HANDLE_ALPHA),
-                                    RoundedCornerShape(dimens.cornerPill),
-                                ),
-                    )
+                    OptionSheetGrabHandle()
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
@@ -132,12 +131,35 @@ internal fun OptionSheetOverlay(
                             option = option,
                             selected = option == current,
                             onSelect = onSelect,
+                            modifier =
+                                if (television && option == initialOption) {
+                                    Modifier.focusRequester(initialFocusRequester)
+                                } else {
+                                    Modifier
+                                },
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** Короткая iOS-like полоска над заголовком; визуальный маркер без жеста перетаскивания. */
+@Composable
+private fun ColumnScope.OptionSheetGrabHandle() {
+    val dimens = AnixThemeTokens.dimens
+    Box(
+        modifier =
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = dimens.spaceS)
+                .size(width = SHEET_GRAB_HANDLE_WIDTH, height = SHEET_GRAB_HANDLE_HEIGHT)
+                .background(
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SHEET_GRAB_HANDLE_ALPHA),
+                    RoundedCornerShape(dimens.cornerPill),
+                ),
+    )
 }
 
 private val SHEET_GRAB_HANDLE_WIDTH = 36.dp

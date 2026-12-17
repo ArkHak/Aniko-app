@@ -46,6 +46,10 @@ sealed interface AnixDestination {
     @Serializable
     data object NotificationSettings : AnixDestination
 
+    /** Android-телефон: сканирование QR и подтверждение входа текущего аккаунта на Android TV. */
+    @Serializable
+    data object TvPairing : AnixDestination
+
     /**
      * Список уведомлений в приложении (P16.T18), открывается из колокольчика — в `TopAppBar`
      * `ProfileScreen.kt` на Compact/Medium, в футере сайдбара (`SidebarChromeActions`, `App.kt`)
@@ -183,6 +187,7 @@ sealed interface AnixDestination {
  */
 fun NavHostController.navigateToTabRoot(destination: AnixDestination) {
     popBackStack(AnixDestination.Settings::class, inclusive = true)
+    popBackStack(AnixDestination.TvPairing::class, inclusive = true)
     popBackStack(AnixDestination.Notifications::class, inclusive = true)
     navigate(destination) {
         popUpTo(graph.findStartDestination().id) { saveState = true }

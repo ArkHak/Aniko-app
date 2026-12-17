@@ -1,5 +1,11 @@
 package com.aniko.app.di
 
+import com.aniko.app.feature.pairing.TvPairingClient
+import com.aniko.app.feature.pairing.TvPairingQrGenerator
+import com.aniko.app.feature.pairing.TvPairingServer
+import com.aniko.app.feature.pairing.UnsupportedTvPairingClient
+import com.aniko.app.feature.pairing.UnsupportedTvPairingQrGenerator
+import com.aniko.app.feature.pairing.UnsupportedTvPairingServer
 import com.aniko.app.update.createDesktopUpdateInstaller
 import com.aniko.data.di.APP_SCOPE
 import com.aniko.data.notification.DesktopLocalNotificationPresenter
@@ -44,4 +50,7 @@ actual fun platformModule(): Module =
         // P18.T28: .dmg ставится скриптом без нотаризации — суммам доверяем только с подписью релиза.
         single<ReleaseChecksumsVerifier> { Ed25519ChecksumsVerifier() }
         single<AppUpdateInstaller> { createDesktopUpdateInstaller(ioDispatcher = get(named("io"))) }
+        single<TvPairingServer> { UnsupportedTvPairingServer() }
+        single<TvPairingClient> { UnsupportedTvPairingClient() }
+        single<TvPairingQrGenerator> { UnsupportedTvPairingQrGenerator() }
     }

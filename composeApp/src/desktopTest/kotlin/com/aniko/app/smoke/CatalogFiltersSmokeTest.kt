@@ -148,14 +148,29 @@ class CatalogFiltersSmokeTest {
         val log = FilterRequestLog()
         try {
             runCatalog(log, EXPANDED_WINDOW) {
-                DeepLinkDispatcher.dispatch("aniko://catalog?status=2&genres=3")
+                DeepLinkDispatcher.dispatch("aniko://catalog?status=2&genres=3&sort=rating")
 
                 waitUntil(timeoutMillis = WAIT_MS) { hasNode("Status: Ongoing") }
                 waitUntil(timeoutMillis = WAIT_MS) { hasNode("Genres, 1 selected") }
                 waitUntil(timeoutMillis = WAIT_MS) {
-                    log.any { it.contains("\"status_id\":2") && it.contains("\"genres\":[\"драма\"]") }
+                    log.any {
+                        it.contains("\"status_id\":2") &&
+                            it.contains("\"genres\":[\"драма\"]") &&
+                            it.contains("\"sort\":1")
+                    }
                 }
                 onNodeWithTag(CatalogTestTags.RESET).assertIsDisplayed()
+
+                // Явный выбор вкладки после ссылки возвращает её собственную сортировку.
+                onNodeWithContentDescription("New Arrivals").performClick()
+                // sort=0 — дефолт DTO, поэтому kotlinx.serialization опускает само поле.
+                waitUntil(timeoutMillis = WAIT_MS) {
+                    log.any {
+                        it.contains("\"status_id\":2") &&
+                            it.contains("\"genres\":[\"драма\"]") &&
+                            (!it.contains("\"sort\":") || it.contains("\"sort\":0"))
+                    }
+                }
             }
         } finally {
             // Глобальные мосты deep link не должны переживать тест и влиять на соседние.

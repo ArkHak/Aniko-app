@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aniko.player.EmbedVideoController
+import com.aniko.player.isAndroidTv
 
 /**
  * Клавиатурные шорткаты плеера (P8.T7) — space/←→/↑↓, только Desktop.
@@ -44,19 +45,32 @@ fun Modifier.playerKeyboardShortcuts(
     controller: EmbedVideoController,
     enabled: Boolean,
     onSkip: (() -> Unit)? = null,
+    onNextEpisode: (() -> Unit)? = null,
+    onPreviousEpisode: (() -> Unit)? = null,
 ): Modifier {
     val isPlatformSupported = rememberIsKeyboardShortcutsPlatform()
     if (!enabled || !isPlatformSupported) return this
 
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
     val videoState by controller.state.collectAsStateWithLifecycle()
+    val television = remember { isAndroidTv() }
+    val bridgeActive = videoState.isVideoFound && !videoState.isAdPlaying
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(television, bridgeActive) {
+        // До старта и во время рекламы фокус остаётся у WebView: хосту нужны D-pad/center
+        // для собственного big-play и кнопки пропуска рекламы. Desktop запрашивает сразу.
+        if (!television || bridgeActive) focusRequester.requestFocus()
+    }
 
     return this
         .focusRequester(focusRequester)
         .focusable()
-        .onPreviewKeyEvent { event -> handlePlayerKeyEvent(event, controller, videoState.playbackRate, onSkip) }
+        .onPreviewKeyEvent { event ->
+            if (television) {
+                handleTelevisionKeyEvent(event, controller, onNextEpisode, onPreviousEpisode)
+            } else {
+                handlePlayerKeyEvent(event, controller, videoState.playbackRate, onSkip)
+            }
+        }
 }
 
 /** `true` — Compose получила это событие как «клавиша нажата» и обработала его. */
@@ -100,6 +114,75 @@ internal fun handlePlayerKeyEvent(
         }
 
         else -> false
+    }
+}
+
+/** Действия аппаратных медиакнопок Android TV. D-pad здесь намеренно не обрабатывается. */
+internal enum class TelevisionKeyAction {
+    TOGGLE_PLAY_PAUSE,
+    PLAY,
+    PAUSE,
+    SEEK_FORWARD,
+    SEEK_BACKWARD,
+    NEXT_EPISODE,
+    PREVIOUS_EPISODE,
+}
+
+/** Чистый маппинг кнопок пульта — тестируется без Android и видеодвижка. */
+internal fun televisionKeyAction(key: Key): TelevisionKeyAction? =
+    when (key) {
+        Key.MediaPlayPause -> TelevisionKeyAction.TOGGLE_PLAY_PAUSE
+        Key.MediaPlay -> TelevisionKeyAction.PLAY
+        Key.MediaPause -> TelevisionKeyAction.PAUSE
+        Key.MediaFastForward -> TelevisionKeyAction.SEEK_FORWARD
+        Key.MediaRewind -> TelevisionKeyAction.SEEK_BACKWARD
+        Key.MediaNext -> TelevisionKeyAction.NEXT_EPISODE
+        Key.MediaPrevious -> TelevisionKeyAction.PREVIOUS_EPISODE
+        else -> null
+    }
+
+/**
+ * На TV медиакнопки работают независимо от того, какая Compose-кнопка сейчас в фокусе.
+ * Стрелки и центр D-pad возвращают `false`: они обязаны двигать фокус/активировать кнопку,
+ * а не перематывать видео из родительского обработчика.
+ */
+internal fun handleTelevisionKeyEvent(
+    event: KeyEvent,
+    controller: EmbedVideoController,
+    onNextEpisode: (() -> Unit)?,
+    onPreviousEpisode: (() -> Unit)?,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when (televisionKeyAction(event.key)) {
+        TelevisionKeyAction.TOGGLE_PLAY_PAUSE -> {
+            controller.togglePlayPause()
+            true
+        }
+        TelevisionKeyAction.PLAY -> {
+            controller.play()
+            true
+        }
+        TelevisionKeyAction.PAUSE -> {
+            controller.pause()
+            true
+        }
+        TelevisionKeyAction.SEEK_FORWARD -> {
+            controller.seekBy(PIP_SEEK_STEP_MS)
+            true
+        }
+        TelevisionKeyAction.SEEK_BACKWARD -> {
+            controller.seekBy(-PIP_SEEK_STEP_MS)
+            true
+        }
+        TelevisionKeyAction.NEXT_EPISODE -> {
+            onNextEpisode?.invoke()
+            onNextEpisode != null
+        }
+        TelevisionKeyAction.PREVIOUS_EPISODE -> {
+            onPreviousEpisode?.invoke()
+            onPreviousEpisode != null
+        }
+        null -> false
     }
 }
 

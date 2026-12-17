@@ -3,6 +3,8 @@ package com.aniko.data.repository
 import com.aniko.data.api.AuthApi
 import com.aniko.data.dto.SignUpResponseDto
 import com.aniko.data.mapper.toDomain
+import com.aniko.data.pairing.TvPairingCredentials
+import com.aniko.data.pairing.TvPairingException
 import com.aniko.data.session.SessionState
 import com.aniko.data.session.SessionStore
 import com.aniko.data.session.UserDataCleaner
@@ -100,6 +102,28 @@ class AuthRepository(
         password: String,
         hash: String,
     ): Long = authApi.resendCode(login, email, password, hash).timestampExpires
+
+    /**
+     * Копия текущей сессии для подтверждённого QR-входа. Доступна только авторизованному телефону;
+     * токен не покидает процесс до шифрования в Android pairing client.
+     */
+    fun currentTvPairingCredentials(): TvPairingCredentials {
+        val state = sessionState.value as? SessionState.Authorized ?: throw TvPairingException.Unauthorized
+        val profileId = sessionStore.profileId()?.takeIf { it > 0 } ?: throw TvPairingException.Unauthorized
+        return TvPairingCredentials(token = state.token, profileId = profileId)
+    }
+
+    /**
+     * Принимает уже расшифрованную и аутентифицированную AES-GCM сессию на TV. Смена аккаунта
+     * проходит ту же очистку, что и обычный вход; секрет здесь не журналируется.
+     */
+    suspend fun acceptTvPairingCredentials(credentials: TvPairingCredentials) {
+        if (credentials.token.isBlank() || credentials.profileId <= 0) {
+            throw TvPairingException.InvalidCredentials
+        }
+        userDataCleaner.claimFor(credentials.profileId)
+        sessionStore.save(credentials.token, credentials.profileId)
+    }
 
     /**
      * Выход по воле пользователя: сбрасывает сессию, затем стирает данные аккаунта. Неотправленные

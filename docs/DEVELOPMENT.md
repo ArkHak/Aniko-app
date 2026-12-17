@@ -3,7 +3,7 @@
 Эта страница — для тех, кто хочет собрать Aniko из исходников или разобраться в устройстве проекта.
 Если вы просто хотите пользоваться приложением, вам нужен [README](../README.md).
 
-Правила работы с кодом (git-флоу, конвенции, проверки) — в [`AGENTS.md`](../AGENTS.md). Описание используемого API Anixart — в [`docs/api/ANIXART_API.md`](api/ANIXART_API.md).
+Правила работы с кодом (git-флоу, конвенции, проверки) — в [`AGENTS.md`](../AGENTS.md). Описание используемого API Anixart — в [`docs/api/ANIXART_API.md`](api/ANIXART_API.md). Устройство и использование TV‑версии — в [`ANDROID_TV.md`](ANDROID_TV.md).
 
 ## Сборка из исходников
 
@@ -11,7 +11,7 @@
 Gradle подтягивается автоматически (`./gradlew`).
 
 ```bash
-# Android — debug APK
+# Android и Android TV — один debug APK
 ./gradlew :composeApp:assembleDebug
 #   → composeApp/build/outputs/apk/debug/composeApp-debug.apk
 
@@ -76,7 +76,7 @@ Desktop-версию можно запустить и напрямую: `./gradl
 ```mermaid
 graph LR
     subgraph Платформы
-        A[composeApp<br/>Android · iOS · Desktop]
+        A[composeApp<br/>Android · Android TV · iOS · Desktop]
         X[iosApp<br/>Xcode-обёртка]
     end
     A --> D[shared:data]
@@ -110,6 +110,18 @@ vlcj 4.11 (Desktop). Архитектура экранов — MVI (`BaseViewMod
 
 Полное описание используемого API Anixart (эндпоинты, модели, авторизация) —
 [`docs/api/ANIXART_API.md`](api/ANIXART_API.md).
+
+## Android TV и Google TV
+
+TV — отдельный форм-фактор того же `composeApp`, а не другой модуль или APK. Системный
+`UI_MODE_TYPE_TELEVISION` выбирает 10-foot экраны из `feature/television`, которые переиспользуют
+существующие MVI‑ViewModel, репозитории и плеер. Manifest содержит `LEANBACK_LAUNCHER` и TV‑баннер,
+но не делает Leanback или touchscreen обязательными для всего Android‑приложения.
+
+QR‑вход использует прямое локальное TCP‑соединение и AES‑GCM, а интеграция с Glint — read-only
+`ContentProvider`. Подробности контрактов, управления с пульта и ограничений —
+[`ANDROID_TV.md`](ANDROID_TV.md). TV‑UI после изменений нужно проверять живым запуском на Android TV
+AVD или физическом устройстве, а не только компиляцией.
 
 ## Обновление из приложения
 
@@ -176,8 +188,9 @@ iOS только открывает страницу релиза. По кажд
 ## Тесты и качество
 
 ```bash
-./gradlew ktlintCheck detektMetadataCommonMain detektDesktopMain   # линтеры
-./gradlew :composeApp:desktopTest :shared:data:desktopTest         # тесты
+./gradlew ktlintCheck detektMetadataCommonMain detektAndroidDebug detektDesktopMain  # линтеры
+./gradlew :composeApp:desktopTest :shared:data:desktopTest                         # общие тесты
+./gradlew :composeApp:testDebugUnitTest --tests 'com.aniko.app.feature.pairing.*' # TV pairing, socket и crypto
 ```
 
 В репозитории есть контрактные тесты на сэмплах ответов API, UI smoke-тесты на Desktop, аудиты

@@ -1,7 +1,8 @@
 package com.aniko.app.feature.player
 
 import androidx.compose.runtime.Composable
+import com.aniko.player.isAndroidTv
 
-/** Android — CUT (P8.T7 в объём этой ветки не входил): основной ввод — тач, не клавиатура. */
+/** На телефоне основной ввод — тач; на Android TV нужен фокус и медиакнопки пульта. */
 @Composable
-actual fun rememberIsKeyboardShortcutsPlatform(): Boolean = false
+actual fun rememberIsKeyboardShortcutsPlatform(): Boolean = isAndroidTv()
