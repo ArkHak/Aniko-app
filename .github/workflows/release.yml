@@ -54,6 +54,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Без этих секретов старый pipeline создавал пустой JKS и падал на packageRelease после
+      # полной компиляции. Проверяем их до checkout/setup: ошибка должна занимать секунды.
+      # Значения не печатаются: в лог попадают только имена отсутствующих переменных.
+      - name: Check Android signing secrets
+        env:
+          ANIKO_KEYSTORE_BASE64: ${{ secrets.ANIKO_KEYSTORE_BASE64 }}
+          ANIKO_KEYSTORE_PASSWORD: ${{ secrets.ANIKO_KEYSTORE_PASSWORD }}
+          ANIKO_KEY_ALIAS: ${{ secrets.ANIKO_KEY_ALIAS }}
+          ANIKO_KEY_PASSWORD: ${{ secrets.ANIKO_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANIKO_KEYSTORE_BASE64 ANIKO_KEYSTORE_PASSWORD ANIKO_KEY_ALIAS ANIKO_KEY_PASSWORD; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "::error::$name is not set"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
       - uses: actions/checkout@v4
 
       # JDK 17 + 21 — та же пара, что в ci.yml: 17 — jvmTarget проекта и пин detekt,
@@ -74,7 +93,12 @@ jobs:
       - name: Decode release keystore
         env:
           ANIKO_KEYSTORE_BASE64: ${{ secrets.ANIKO_KEYSTORE_BASE64 }}
-        run: echo "$ANIKO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aniko-release.jks"
+        run: |
+          printf '%s' "$ANIKO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aniko-release.jks"
+          if [ ! -s "$RUNNER_TEMP/aniko-release.jks" ]; then
+            echo "::error::Decoded Android release keystore is empty"
+            exit 1
+          fi
 
       - name: Assemble release APK
         env:
