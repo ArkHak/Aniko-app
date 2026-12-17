@@ -9,7 +9,7 @@ for iPhone, Android, Android TV and Mac — one Kotlin Multiplatform codebase
 
 <br/>
 
-[![Release](https://img.shields.io/badge/release-v0.4.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.4.0)
+[![Release](https://img.shields.io/badge/release-v0.7.0-8B6FF0?style=for-the-badge)](https://github.com/ArkHak/Aniko-app/releases/tag/v0.7.0)
 [![Installs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FArkHak%2FAniko-app%2Fstats%2Fbadge-en.json&style=for-the-badge)](#-downloads)
 [![License](https://img.shields.io/badge/license-GPL--3.0-0A0C12?style=for-the-badge)](LICENSE)
 [![Platforms](https://img.shields.io/badge/iOS%20·%20Android%20·%20Android%20TV%20·%20macOS-0A0C12?style=for-the-badge)](#-download)
@@ -34,7 +34,7 @@ for iPhone, Android, Android TV and Mac — one Kotlin Multiplatform codebase
 > and they are full clients, not stubs.
 
 > [!NOTE]
-> **Status: early public release (v0.4.0).** It is usable right now, but the project is under active
+> **Status: early public release (v0.7.0).** It is usable right now, but the project is under active
 > development: bugs are possible, some Anixart features are not implemented yet, and the local data
 > format may change between versions.
 
@@ -44,9 +44,9 @@ Ready-made builds are on the [**Releases**](https://github.com/ArkHak/Aniko-app/
 
 | Platform | File | Size | Requirements | How to install |
 |---|---|---|---|---|
-| 🤖 **Android** | `aniko-v0.4.0-android.apk` | 4.7 MB | Android 8.0+ (API 26) | [guide](#-android) |
-| 🍎 **iPhone / iPad** | `aniko-v0.4.0-ios-unsigned.ipa` | 17 MB | iOS 15+ | [guide](#-iphone-without-a-paid-apple-developer-account) |
-| 💻 **macOS** | `aniko-v0.4.0-macos.dmg` | 203 MB | Apple Silicon Mac (M1 or newer) | [guide](#-macos) |
+| 🤖 **Android / Android TV** | `aniko-v0.7.0-android.apk` | 26.1 MB | Android 8.0+ (API 26) | [guide](#-android) |
+| 🍎 **iPhone / iPad** | `aniko-v0.7.0-ios-unsigned.ipa` | 17.2 MB | iOS 15+ | [guide](#-iphone-without-a-paid-apple-developer-account) |
+| 💻 **macOS** | `aniko-v0.7.0-macos.dmg` | 204 MB | Apple Silicon Mac (M1 or newer) | [guide](#-macos) |
 
 > The app is free and ad-free. Signing in requires an Anixart account (you can create one inside the app).
 
@@ -130,8 +130,7 @@ device (Keychain on iOS/macOS, encrypted storage on Android).
 **Android TV / Google TV.** One Android APK automatically opens a dedicated 10-foot interface on TV:
 Home with rails, Catalog, title details, a player, and remote navigation. Sign in with a username and
 password or confirm a QR login from an Android phone. The Glint launcher shows continue watching,
-history, favorites, and new episodes. The full TV interface is being prepared for a release after
-v0.6.0 — [installation, usage, and source-build guide](docs/ANDROID_TV_EN.md).
+history, favorites, and new episodes. The full TV interface is available starting with v0.7.0 — [installation, usage, and source-build guide](docs/ANDROID_TV_EN.md).
 
 **Not there yet.** Instant push notifications (new episodes arrive through periodic polling),
 an achievements catalog (only badges you have already earned are shown), and quality / subtitle / audio-track selection where the video opens inside a
@@ -141,7 +140,7 @@ third-party embedded player page (Android and iOS).
 
 ### 🤖 Android
 
-1. Download `aniko-v0.4.0-android.apk` from [Releases](https://github.com/ArkHak/Aniko-app/releases).
+1. Download `aniko-v0.7.0-android.apk` from [Releases](https://github.com/ArkHak/Aniko-app/releases).
 2. Allow installing from unknown sources. Android usually offers this itself: when you first open the APK,
    tap "Settings" and turn on "Allow from this source". If no dialog appears, turn it on manually:
    *Settings → Apps → Special app access → Install unknown apps* → pick the browser or file manager you
@@ -191,7 +190,7 @@ re-signed (your data is kept). Pick one of the methods:
 
 <br/>
 
-1. Download `aniko-v0.4.0-ios-unsigned.ipa` from [Releases](https://github.com/ArkHak/Aniko-app/releases)
+1. Download `aniko-v0.7.0-ios-unsigned.ipa` from [Releases](https://github.com/ArkHak/Aniko-app/releases)
    on the iPhone (or transfer the file to it).
 2. Install [AltServer](https://altstore.io/) (Mac/Windows) or [SideStore](https://sidestore.io/) and
    sign in with your free Apple ID.
@@ -209,7 +208,7 @@ re-signed (your data is kept). Pick one of the methods:
 <br/>
 
 1. Download [Sideloadly](https://sideloadly.io/) and connect the iPhone with a cable.
-2. Drag `aniko-v0.4.0-ios-unsigned.ipa` into the window, enter your free Apple ID and press **Start**.
+2. Drag `aniko-v0.7.0-ios-unsigned.ipa` into the window, enter your free Apple ID and press **Start**.
 3. Trust the developer: *Settings → General → VPN & Device Management*.
 4. Repeat the installation every 7 days to renew the signature.
 
@@ -220,7 +219,7 @@ re-signed (your data is kept). Pick one of the methods:
 
 ### 💻 macOS
 
-1. Download `aniko-v0.4.0-macos.dmg`, open it and drag **Aniko** to *Applications*.
+1. Download `aniko-v0.7.0-macos.dmg`, open it and drag **Aniko** to *Applications*.
    No need to install VLC — its libraries are already bundled inside the app.
 2. Launch Aniko. The build is ad-hoc signed and not notarized by Apple, so on first launch Gatekeeper
    refuses to open it ("app is damaged" or "developer cannot be verified"). Use any of these:

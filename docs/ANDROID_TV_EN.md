@@ -6,9 +6,8 @@ Aniko supports the TV form factor in the same Android app: no separate TV APK or
 is required. Android TV/Google TV reports the television UI mode, and Aniko replaces its phone layout
 with a fullscreen 10-foot interface featuring a dark theme, large controls, and remote navigation.
 
-> **Status.** The TV interface is implemented in the current codebase and is being prepared for a
-> release after v0.6.0. Public v0.6.0 already includes Glint integration, but not the new fullscreen
-> TV interface. Until the next release is published, you can build the TV version from source.
+> **Status.** The TV interface is available starting with Aniko v0.7.0. Version 0.6.0 includes Glint
+> integration, but not the new fullscreen TV interface.
 
 ## What works
 
@@ -34,9 +33,9 @@ the system as Android TV or Google TV.
 
 ### From a published release
 
-Once the TV interface is included in a release, install the regular `aniko-vX.Y.Z-android.apk`: the
-same file supports phones and TVs. On TV, Aniko appears on the home screen through its
-`LEANBACK_LAUNCHER` and TV banner.
+Install the regular `aniko-v0.7.0-android.apk` from
+[Releases](https://github.com/ArkHak/Aniko-app/releases): the same file supports phones and TVs. On
+TV, Aniko appears on the home screen through its `LEANBACK_LAUNCHER` and TV banner.
 
 ### From source
 
@@ -119,8 +118,8 @@ Aniko exposes **read-only cards** to Glint: its provider accepts requests only f
   playback.
 - QR pairing requires an Android phone and a reachable local network; it is not Internet-server sign-in.
 - As on regular Android, quality, subtitle, and audio-track capabilities depend on the video source.
-- The main UI has been verified on an Android TV API 34 emulator at 1920×1080; physical TVs and remotes
-  from different manufacturers still require final acceptance before release.
+- The main UI has been verified on an Android TV API 34 emulator at 1920×1080. Compatibility may vary
+  across physical TVs, set-top boxes, and remotes from different manufacturers.
 
 ## For developers
 
