@@ -46,9 +46,11 @@ class GlintProvider : ContentProvider() {
         sortOrder: String?,
     ): MatrixCursor {
         if (callingPackage != GLINT || uri != endpoint) throw SecurityException()
-        val app = requireNotNull(context).applicationContext
-        GlintSync.start(app)
-        return GlintSync.snapshot(app)
+        val app = requireNotNull(context).applicationContext as AnixApplication
+        return app.glintStartup.readIfReady {
+            GlintSync.start(app)
+            GlintSync.snapshot(app)
+        } ?: MatrixCursor(columns)
     }
 
     override fun getType(uri: Uri): String? = null
