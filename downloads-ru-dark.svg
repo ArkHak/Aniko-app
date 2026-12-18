@@ -1,33 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="340" viewBox="0 0 800 340" role="img" aria-labelledby="title">
-<title id="title">Установки Aniko: 38 установок, 22 обновлений из приложения</title>
+<title id="title">Установки Aniko: 46 установок, 26 обновлений из приложения</title>
 <rect x="0.5" y="0.5" width="799" height="339" rx="12" fill="#1C1C1E" stroke="#38383A"/>
 <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-<text x="24" y="58" font-size="40" font-weight="700" fill="#FFFFFF">38</text>
-<text x="24" y="84" font-size="15" fill="#9DA5B1">установок · 22 обновлений из приложения</text>
+<text x="24" y="58" font-size="40" font-weight="700" fill="#FFFFFF">46</text>
+<text x="24" y="84" font-size="15" fill="#9DA5B1">установок · 26 обновлений из приложения</text>
 <line x1="526" y1="36" x2="550" y2="36" stroke="#836DF0" stroke-width="3" stroke-linecap="round"/>
 <text x="558" y="41" font-size="14" fill="#FFFFFF">Установки</text>
 <line x1="656" y1="36" x2="680" y2="36" stroke="#F75C61" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>
 <text x="688" y="41" font-size="14" fill="#FFFFFF">Обновления</text>
-<text x="776" y="84" font-size="12" text-anchor="end" fill="#9DA5B1">обновлено 17 дек 2026</text>
+<text x="776" y="84" font-size="12" text-anchor="end" fill="#9DA5B1">обновлено 18 дек 2026</text>
 <line x1="72" y1="288.0" x2="776" y2="288.0" stroke="#2C2C2E" stroke-width="1"/>
 <text x="62" y="292.0" font-size="12" text-anchor="end" fill="#9DA5B1">0</text>
 <line x1="72" y1="244.0" x2="776" y2="244.0" stroke="#2C2C2E" stroke-width="1"/>
-<text x="62" y="248.0" font-size="12" text-anchor="end" fill="#9DA5B1">10</text>
+<text x="62" y="248.0" font-size="12" text-anchor="end" fill="#9DA5B1">20</text>
 <line x1="72" y1="200.0" x2="776" y2="200.0" stroke="#2C2C2E" stroke-width="1"/>
-<text x="62" y="204.0" font-size="12" text-anchor="end" fill="#9DA5B1">20</text>
+<text x="62" y="204.0" font-size="12" text-anchor="end" fill="#9DA5B1">40</text>
 <line x1="72" y1="156.0" x2="776" y2="156.0" stroke="#2C2C2E" stroke-width="1"/>
-<text x="62" y="160.0" font-size="12" text-anchor="end" fill="#9DA5B1">30</text>
+<text x="62" y="160.0" font-size="12" text-anchor="end" fill="#9DA5B1">60</text>
 <line x1="72" y1="112.0" x2="776" y2="112.0" stroke="#2C2C2E" stroke-width="1"/>
-<text x="62" y="116.0" font-size="12" text-anchor="end" fill="#9DA5B1">40</text>
+<text x="62" y="116.0" font-size="12" text-anchor="end" fill="#9DA5B1">80</text>
 <text x="72.0" y="310" font-size="12" text-anchor="start" fill="#9DA5B1">13 дек</text>
-<text x="248.0" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">14 дек</text>
-<text x="424.0" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">15 дек</text>
-<text x="600.0" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">16 дек</text>
-<text x="776.0" y="310" font-size="12" text-anchor="end" fill="#9DA5B1">17 дек</text>
+<text x="212.8" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">14 дек</text>
+<text x="353.6" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">15 дек</text>
+<text x="635.2" y="310" font-size="12" text-anchor="middle" fill="#9DA5B1">17 дек</text>
+<text x="776.0" y="310" font-size="12" text-anchor="end" fill="#9DA5B1">18 дек</text>
 <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#836DF0" stop-opacity="0.32"/><stop offset="1" stop-color="#836DF0" stop-opacity="0.02"/></linearGradient></defs>
-<polygon points="72.0,288.0 72.0,213.2 248.0,147.2 424.0,129.6 600.0,129.6 776.0,120.8 776.0,288.0" fill="url(#fill)"/>
-<polyline points="72.0,226.4 248.0,200.0 424.0,191.2 600.0,191.2 776.0,191.2" fill="none" stroke="#F75C61" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="72.0,213.2 248.0,147.2 424.0,129.6 600.0,129.6 776.0,120.8" fill="none" stroke="#836DF0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="776.0" cy="120.8" r="4.5" fill="#836DF0" stroke="#1C1C1E" stroke-width="2"/>
+<polygon points="72.0,288.0 72.0,250.6 212.8,217.6 353.6,208.8 494.4,208.8 635.2,204.4 776.0,186.8 776.0,288.0" fill="url(#fill)"/>
+<polyline points="72.0,257.2 212.8,244.0 353.6,239.6 494.4,239.6 635.2,239.6 776.0,230.8" fill="none" stroke="#F75C61" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="72.0,250.6 212.8,217.6 353.6,208.8 494.4,208.8 635.2,204.4 776.0,186.8" fill="none" stroke="#836DF0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="776.0" cy="186.8" r="4.5" fill="#836DF0" stroke="#1C1C1E" stroke-width="2"/>
 </g>
 </svg>
