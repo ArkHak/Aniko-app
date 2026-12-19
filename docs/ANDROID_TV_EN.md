@@ -33,7 +33,7 @@ the system as Android TV or Google TV.
 
 ### From a published release
 
-Install the regular `aniko-v0.7.0-android.apk` from
+Install the regular `aniko-v0.7.1-android.apk` from
 [Releases](https://github.com/ArkHak/Aniko-app/releases): the same file supports phones and TVs. On
 TV, Aniko appears on the home screen through its `LEANBACK_LAUNCHER` and TV banner.
 

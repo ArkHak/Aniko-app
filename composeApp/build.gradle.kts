@@ -23,7 +23,7 @@ val desktopMainClass = "com.aniko.app.MainKt"
 // кодогенерация `BuildInfo.APP_VERSION` (commonMain, см. GenerateBuildInfoTask) — версия видна
 // в настройках приложения на Android/iOS/Desktop. Desktop `packageVersion` в конце файла —
 // ОТДЕЛЬНАЯ версия macOS-инсталлятора, сюда её не сводить (см. комментарий там).
-val anikoAppVersion = "0.7.0"
+val anikoAppVersion = "0.7.1"
 
 val generateBuildInfo =
     tasks.register<GenerateBuildInfoTask>("generateBuildInfo") {
@@ -179,7 +179,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aniko.app"
-        versionCode = 10
+        versionCode = 11
         versionName = anikoAppVersion
     }
 
@@ -248,8 +248,8 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg)
             packageName = "Aniko"
             // jpackage требует, чтобы первое число версии пакета было >= 1 — это отдельная
-            // версия macOS-инсталлятора, не совпадающая с версией приложения (0.7.0).
-            packageVersion = "1.7.0"
+            // версия macOS-инсталлятора, не совпадающая с версией приложения (0.7.1).
+            packageVersion = "1.7.1"
             // Без этого jpackage/jlink сам определяет нужные JDK-модули по jdeps-анализу
             // байткода — и не видит java.sql: SQLDelight-драйвер (org.xerial:sqlite-jdbc)
             // грузит java.sql.DriverManager через ServiceLoader (META-INF/services), а не
